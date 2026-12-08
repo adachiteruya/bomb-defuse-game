@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+
+# Node
+node_modules/
+
+# ローカル専用（エディタ・プレビュー用の一時ファイル）
+.claude/
+.preview/
+
+# 生成AIとの対話ログはリポジトリ外で共有する
+gemini_log.pdf
