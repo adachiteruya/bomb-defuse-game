@@ -13,12 +13,16 @@ Web と Arduino を組み合わせた、2人協力型の爆弾解除ゲームで
 
 3台を同じ Wi-Fi につなぎ、WebSocket でリアルタイムに通信します（実装予定）。
 
+詳しい仕様は [spec.md](spec.md)、開発ルールは [CLAUDE.md](CLAUDE.md) にまとめています。
+
 ## ディレクトリ
 
 ```
 shared/rules.js         ルール定義（マニュアル表示・正誤判定・状態生成の共通データ）
 web/manual/             解除マニュアル画面（スマホ向け）
 scripts/check-rules.js  ルールの総当たりチェック
+spec.md                 仕様書
+CLAUDE.md               開発ルール
 ```
 
 ## 使い方
