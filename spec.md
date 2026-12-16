@@ -56,7 +56,8 @@
 |---|---|---|
 | ルール定義 | `shared/rules.js`、`shared/symbols.js`（ES Module。ブラウザと Node.js の両方で読める） | 【決定】実装済み |
 | 解除マニュアル | HTML / CSS / JavaScript（ビルドなし） | 【決定】実装済み（サーバとの接続は未実装） |
-| ルール検証 | `scripts/check-rules.js`（Node.js） | 【決定】実装済み |
+| 通信メッセージ | `shared/protocol.js`（形式の確認、役ごとのメッセージの組み立て） | 【決定】実装済み |
+| 検証 | `scripts/check-rules.js`、`scripts/check-protocol.js`（Node.js） | 【決定】実装済み |
 | サーバ | Node.js（express + ws） | 【案】未着手（Issue #7） |
 | 記号画面（Mac） | HTML / CSS / JavaScript | 【案】未着手（Issue #11） |
 | Arduino | Arduino 言語（WiFiS3、Arduino_LED_Matrix、ArduinoGraphics、TM1637 のライブラリ、WebSocket クライアントのライブラリ） | 【案】未着手 |
@@ -67,8 +68,10 @@ UNO R4 WiFi の標準ライブラリ（WiFiS3）には WebSocket クライアン
 ```
 shared/rules.js         ルール定義（マニュアル表示・正誤判定・状態生成の共通データ）
 shared/symbols.js       記号モジュールの記号（SVG）と記号表の番号・段
+shared/protocol.js      通信メッセージの形式と組み立て
 web/manual/             解除マニュアル画面（スマホ向け）
 scripts/check-rules.js  ルールの総当たりチェック
+scripts/check-protocol.js 通信メッセージのチェック
 spec.md                 この仕様書
 CLAUDE.md               開発ルール
 ```
@@ -345,19 +348,67 @@ state = {
 - メッセージは JSON
 - サーバは Mac で動かす
 
-### 6.2 メッセージ 【案】（Issue #8 で決める）
-| 種類 | 向き | 内容の例 |
-|---|---|---|
-| `hello` | 機器 → サーバ | `{ "type": "hello", "role": "bomb" \| "manual" \| "timer" }` |
-| `state` | サーバ → Arduino・記号画面 | Arduino へは4桁の数字・LEDの状態、記号画面へは記号と色 |
-| `timer` | サーバ → Arduino・記号画面 | 残り秒数、ミスの回数（7セグの表示に使う） |
-| `submit` | Arduino → サーバ | `{ "type": "submit", "presses": ["L","R"], "dial": 3, "wires": ["blue"] }`（記号モジュールでは `dial` の値を選んだ位置として使う） |
-| `result` | サーバ → 全員 | 正解か不正解か、次のモジュール |
-| `mistake` | サーバ → 全員 | ミスの回数、減ったあとの残り時間 |
-| `clear` / `gameover` | サーバ → 全員 | ゲームの結果 |
+### 6.2 メッセージ 【決定】（Issue #8）
+形式の定義と、メッセージを組み立てる関数は `shared/protocol.js` にまとめる。サーバ・記号画面・マニュアルはこのファイルを使い、Arduino は同じ形の JSON を ArduinoJson ライブラリで読み書きする。
 
-- 判定はサーバの `judge()`（`shared/rules.js`）で行う
-- 7セグLEDの残り時間は、サーバから届く `timer` に合わせて表示する。サーバとのずれが目立たないように、残り秒数を整数にする方法（切り上げか切り捨てか）を実装時に決めて、ここに書く【案】
+#### 共通のきまり
+- 1つのメッセージは1つの JSON オブジェクトで、必ず `type` を持つ
+- 接続先は `ws://<Mac の IPアドレス>:8000/ws`。Arduino は `.local` の名前を引けない可能性があるので IP アドレスで接続し、アドレスは `arduino_secrets.h` に書く（公開しない）
+- サーバだけが正解・残り時間・進み具合を持つ。**各機器には、その役の人に見えてよい情報だけを送る**（下の表）
+- 残り秒数は、サーバの終了時刻から計算して **切り上げ** の整数にする。始まった瞬間は 180（3:00）、0 になった瞬間に爆発する
+
+#### 機器の役（`role`）
+| role | 機器 | 受け取る情報 |
+|---|---|---|
+| `bomb` | Arduino | 4桁の数字、4色LEDの状態、残り秒数、ミスの回数、ゲームの段階 |
+| `screen` | Mac の記号画面 | 記号の並び、記号の色、ミスの回数、解除した数、ゲームの段階 |
+| `manual` | スマホのマニュアル | ミスの回数、ゲームの段階、正誤（振動や赤い点滅に使う）。**爆弾の情報は送らない** |
+
+#### ゲームの段階（`phase`）
+| phase | 意味 |
+|---|---|
+| `idle` | 開始前（記号画面の開始操作を待つ） |
+| `playing` | プレイ中 |
+| `cleared` | 3つのモジュールを解除して成功 |
+| `exploded` | 3回ミスか時間切れで爆発 |
+
+#### 機器 → サーバ
+| type | 送る機器 | 内容 | 例 |
+|---|---|---|---|
+| `hello` | 全員 | 接続した直後に役を名乗る | `{"type":"hello","role":"bomb"}` |
+| `submit` | bomb | 確定ボタンを押した瞬間の入力 | `{"type":"submit","presses":["L","R"],"dial":3,"wires":["blue"]}` |
+| `start` | screen | ゲームを始める（新しい爆弾を作る） | `{"type":"start"}` |
+| `reset` | screen | 開始前の状態に戻す | `{"type":"reset"}` |
+
+`submit` の中身:
+- `presses`: 前回の確定（またはゲーム開始）から押した左右ボタンの順番。`"L"` か `"R"`。確定したら Arduino 側で空にする
+- `dial`: ダイヤルの目盛り 1〜4。記号モジュールでは、選んだ記号の位置として使う
+- `wires`: 確定の瞬間に抜けているワイヤーの色（`"red"` `"blue"` `"yellow"` `"white"`）。順番は問わない
+- どのモジュールの番でも3つとも送る。サーバが今のモジュールに必要なものだけを使う
+
+#### サーバ → 機器
+| type | 送る先 | いつ | 例 |
+|---|---|---|---|
+| `state` | 全員（役ごとに中身が違う） | `hello` の直後と、段階・ミス・進み具合が変わったとき | 下を参照 |
+| `timer` | bomb・screen | プレイ中に1秒ごと | `{"type":"timer","remaining":157}` |
+| `result` | 全員 | `submit` を判定したとき | `{"type":"result","ok":false,"mistakes":1}` |
+| `error` | 送ってきた機器 | 形式が正しくないメッセージを受け取ったとき | `{"type":"error","message":"..."}` |
+
+`state` の例:
+```jsonc
+// bomb へ
+{"type":"state","phase":"playing","serial":"4829","leds":{"red":"blink","blue":"on","green":"off","yellow":"off"},"remaining":180,"mistakes":0}
+// screen へ
+{"type":"state","phase":"playing","symbols":["s3","s10","s5","s7"],"symbolColor":"blue","mistakes":0,"solved":0}
+// manual へ
+{"type":"state","phase":"playing","mistakes":0}
+```
+
+- 今がどのモジュールの番かは、どの機器にも送らない（順番を調べるのはプレイヤーの仕事）
+- 正解すると `result` の後に `state`（screen には解除した数 `solved` が増えたもの）を送る。3つ解除すると `phase` が `cleared` になる
+- ミスすると残り時間が10秒減り、`result`（`ok:false`）の後に `state` を送る。3回目のミスで `phase` が `exploded` になる
+- Arduino は `timer` を受け取るたびに7セグLEDの表示を合わせる。届かない間は、自分で1秒ずつ減らして表示を続ける
+- 機器が切断されてもゲームは止めない。再接続して `hello` を送れば、その時点の `state` が届く
 
 ### 6.3 ネットワーク 【未決】（Issue #6）
 | 候補 | 状況 |
@@ -388,7 +439,8 @@ GitHub Projects「爆弾解除ゲーム 開発」で管理する。
 ### 7.2 動かし方
 ```bash
 npm run serve        # http://localhost:8000/web/manual/ でマニュアルを表示
-npm run check-rules  # ルールの総当たりチェック
+npm run check-rules     # ルールの総当たりチェック
+npm run check-protocol  # 通信メッセージのチェック
 ```
 
 ### 7.3 公開しないもの
@@ -402,7 +454,6 @@ npm run check-rules  # ルールの総当たりチェック
 |---|---|
 | 本番のネットワーク（研究室の Wi-Fi か、トラベルルーターか） | 6.3 |
 | ダイヤルの区間の境目 | 5.2 |
-| 通信メッセージの形式の詳細 | 6.2 |
 | 外装の作り方（3Dプリンターでどこまで作るか） | 3.9、Issue #15 |
 
 ---
@@ -416,3 +467,4 @@ npm run check-rules  # ルールの総当たりチェック
 | 2026-12-11 | 購入した部品の型番を記載（つまみも購入済み）。7セグは Grove 製品を取り寄せ中で、Grove の変換ケーブルを追加 |
 | 2026-12-12 | 7セグLEDモジュールと Grove 変換ケーブルを購入済みに更新 |
 | 2026-12-16 | 構成変更（3.9）を決定。光センサーをやめて記号モジュールを追加。残り時間は7セグLEDで爆弾役だけが見て、順番を決める色は Mac の画面の記号の色にした |
+| 2026-12-16 | 通信メッセージの形式を決定（6.2、`shared/protocol.js`）。残り秒数は切り上げの整数にした |

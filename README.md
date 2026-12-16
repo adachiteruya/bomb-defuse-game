@@ -20,8 +20,10 @@ Web と Arduino を組み合わせた、2人協力型の爆弾解除ゲームで
 ```
 shared/rules.js         ルール定義（マニュアル表示・正誤判定・状態生成の共通データ）
 shared/symbols.js       記号モジュールの記号（SVG）
+shared/protocol.js      通信メッセージの形式
 web/manual/             解除マニュアル画面（スマホ向け）
 scripts/check-rules.js  ルールの総当たりチェック
+scripts/check-protocol.js 通信メッセージのチェック
 spec.md                 仕様書
 CLAUDE.md               開発ルール
 ```
@@ -43,6 +45,12 @@ npm run serve
 
 ```bash
 npm run check-rules
+```
+
+通信メッセージの形式（`shared/protocol.js`）を変更したら、次も実行します。
+
+```bash
+npm run check-protocol
 ```
 
 ## ゲームの仕組み
