@@ -10,3 +10,6 @@ node_modules/
 
 # 生成AIとの対話ログはリポジトリ外で共有する
 gemini_log.pdf
+
+# Arduino の Wi-Fi 設定（パスワードを含むので公開しない）
+arduino_secrets.h
