@@ -76,7 +76,7 @@ body {
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
   flex: 1 0 auto;
-  padding: 8px 9px;
+  padding: 8px 7px;
   border-radius: 999px;
   text-align: center;
   text-decoration: none;
@@ -111,6 +111,7 @@ body {
   content: ""; width: 6px; height: 1.1em; border-radius: 2px; background: var(--accent);
 }
 .lead { margin: 0; }
+.lead + .facts, .lead + .symtable { margin-top: 12px; }
 .hint { margin: 12px 0 0; font-size: 14px; color: var(--ink-soft); }
 
 .steps, .bullets { margin: 0; padding-left: 1.4em; }
@@ -195,4 +196,23 @@ body {
 
 @media (min-width: 640px) {
   .rule { grid-template-columns: 2em 1fr 1fr; grid-template-areas: "no if then"; align-items: center; }
+}
+
+/* ---------- 記号表 ---------- */
+.symtable { display: grid; gap: 6px; }
+.symtable__row {
+  display: grid;
+  grid-template-columns: 3em repeat(3, 1fr);
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.symtable__row:nth-child(even) { background: var(--else-bg); }
+.symtable__row-label { font-weight: 800; font-size: 13px; text-align: center; color: var(--ink-soft); }
+.symtable__cell { position: relative; display: grid; place-items: center; padding: 6px 0; color: var(--ink); }
+.symtable__no {
+  position: absolute; top: 0; left: 4px;
+  font-family: var(--mono); font-weight: 700; font-size: 12px; color: var(--ink-soft);
 }

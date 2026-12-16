@@ -1,13 +1,14 @@
 // マニュアル画面：shared/rules.js の内容を表にして表示する
 import {
-  MODULES, MODULE_IDS, ORDER, TIMER_COLORS, GROUP_TIMERS, COLORS, LED_COLORS, WIRE_COLORS,
-  LIGHT_LEVELS, TIME_LIMIT_SEC, PENALTY_SEC, MAX_MISTAKES,
+  MODULES, MODULE_IDS, ORDER, SYMBOL_COLORS, GROUP_COLORS, COLORS, LED_COLORS, WIRE_COLORS,
+  SYMBOL_COUNT, TIME_LIMIT_SEC, PENALTY_SEC, MAX_MISTAKES,
 } from '../../shared/rules.js';
+import { SYMBOL_IDS, symbolNo, symbolSvg } from '../../shared/symbols.js';
 
 const TABS = [
   { id: 'basics', label: '基本' },
   { id: 'order', label: '順番' },
-  ...MODULE_IDS.map((id) => ({ id, label: MODULES[id].name.replace('センサー', '') })),
+  ...MODULE_IDS.map((id) => ({ id, label: MODULES[id].name })),
 ];
 
 const chip = (color, text = COLORS[color].label) =>
@@ -21,25 +22,22 @@ function basicsPage() {
     <section class="sheet">
       <h2 class="sheet__title">ゲームの流れ</h2>
       <ol class="steps">
-        <li>Macの画面で<strong>タイマーの文字の色</strong>を確認し、「<a class="mod-link" href="#order">順番</a>」の表で解除する3つのモジュールと順番を決める。</li>
+        <li>爆弾側に<strong>Macの画面の記号の色</strong>を聞き、「<a class="mod-link" href="#order">順番</a>」の表で解除する3つのモジュールと順番を決める。</li>
         <li>1つ目のモジュールのページを開き、そのページの「見るもの」だけを爆弾側に聞く。</li>
-        <li>タイマーの色に合う表を<strong>上から順に</strong>確認し、最初に当てはまった操作を伝える。</li>
+        <li>記号の色に合う表を<strong>上から順に</strong>確認し、最初に当てはまった操作を伝える。</li>
         <li>爆弾側は操作してから<strong>確定ボタン</strong>を押す。正解なら次のモジュールへ。</li>
         <li>3つすべて解除できたら成功。</li>
       </ol>
     </section>
 
     <section class="sheet">
-      <h2 class="sheet__title">2人とも見えるもの</h2>
-      <dl class="facts">
-        <div><dt>タイマー（Macの画面）</dt>
-          <dd>残り時間と<strong>文字の色</strong>（${TIMER_COLORS.map((c) => chip(c)).join(' ')}）。制限時間は ${fmtTime(TIME_LIMIT_SEC)}。</dd></div>
-      </dl>
-    </section>
-
-    <section class="sheet">
       <h2 class="sheet__title">爆弾側にしか見えないもの</h2>
+      <p class="lead">このマニュアルを持つ人には、爆弾は<strong>何も見えない</strong>。すべて爆弾側に聞く。</p>
       <dl class="facts">
+        <div><dt>残り時間（7セグLED）</dt>
+          <dd>制限時間は ${fmtTime(TIME_LIMIT_SEC)}。</dd></div>
+        <div><dt>記号（Macの画面）</dt>
+          <dd>${SYMBOL_COUNT}つの記号が横に並び、下に 1〜${SYMBOL_COUNT} の番号が付いている。記号はすべて同じ色（${SYMBOL_COLORS.map((c) => chip(c)).join(' ')} のどれか）。</dd></div>
         <div><dt>4桁の数字（LEDマトリクス）</dt>
           <dd>右から左へ流れて表示される。<strong>最初に流れてくる数字が「左から1番目」</strong>。</dd></div>
         <div><dt>4色LED</dt>
@@ -53,8 +51,7 @@ function basicsPage() {
       <h2 class="sheet__title">爆弾側が触るもの</h2>
       <dl class="facts">
         <div><dt>左ボタン・右ボタン</dt><dd>${moduleLink('button')}で使う。</dd></div>
-        <div><dt>ダイヤル</dt><dd>目盛り 1〜4。${moduleLink('dial')}で使う。</dd></div>
-        <div><dt>光センサー</dt><dd>${Object.values(LIGHT_LEVELS).map((v) => `「${v}」`).join('・')}の3段階。${moduleLink('light')}で使う。</dd></div>
+        <div><dt>ダイヤル</dt><dd>目盛り 1〜4。${moduleLink('dial')}と${moduleLink('symbol')}で使う。</dd></div>
         <div><dt>ワイヤー</dt><dd>抜いて使う。${moduleLink('wire')}で使う。</dd></div>
         <div><dt>確定ボタン</dt><dd>どのモジュールでも、操作が終わったら最後に押す。</dd></div>
       </dl>
@@ -71,7 +68,7 @@ function basicsPage() {
 }
 
 function orderPage() {
-  const rows = TIMER_COLORS.map((c) => {
+  const rows = SYMBOL_COLORS.map((c) => {
     const seq = ORDER[c];
     const rest = MODULE_IDS.find((id) => !seq.includes(id));
     return `
@@ -84,17 +81,17 @@ function orderPage() {
   return `
     <section class="sheet">
       <h2 class="sheet__title">解除する順番</h2>
-      <p class="lead">最初に<strong>Macのタイマーの文字の色</strong>を確認する。<br>その色の行の順に3つのモジュールを解除する。4つ目のモジュールは使わない（休み）。</p>
+      <p class="lead">最初に爆弾側に<strong>Macの画面の記号の色</strong>を聞く。<br>その色の行の順に3つのモジュールを解除する。4つ目のモジュールは使わない（休み）。</p>
       <div class="table-wrap">
         <table class="order">
-          <thead><tr><th scope="col">タイマー</th><th scope="col">1番目</th><th scope="col">2番目</th><th scope="col">3番目</th><th scope="col">休み</th></tr></thead>
+          <thead><tr><th scope="col">記号の色</th><th scope="col">1番目</th><th scope="col">2番目</th><th scope="col">3番目</th><th scope="col">休み</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
     </section>
     <section class="sheet">
-      <h2 class="sheet__title">タイマーの色は、各モジュールの表選びにも使う</h2>
-      <p class="lead">${GROUP_TIMERS.A.map((c) => chip(c)).join(' ')} のときと ${GROUP_TIMERS.B.map((c) => chip(c)).join(' ')} のときで、同じものを見ても<strong>着眼点</strong>が変わる。</p>
+      <h2 class="sheet__title">記号の色は、各モジュールの表選びにも使う</h2>
+      <p class="lead">${GROUP_COLORS.A.map((c) => chip(c)).join(' ')} のときと ${GROUP_COLORS.B.map((c) => chip(c)).join(' ')} のときで、同じものを見ても<strong>着眼点</strong>が変わる。</p>
     </section>`;
 }
 
@@ -110,13 +107,13 @@ function modulePage(id) {
       </li>`).join('');
     return `
       <section class="sheet group">
-        <h3 class="group__head">タイマーが ${GROUP_TIMERS[g].map((c) => chip(c)).join(' ')} のとき</h3>
+        <h3 class="group__head">記号が ${GROUP_COLORS[g].map((c) => chip(c)).join(' ')} のとき</h3>
         <p class="group__focus"><span class="label">着眼点</span>${grp.focus}</p>
         <ol class="rules">${rules}</ol>
       </section>`;
   }).join('');
 
-  const usedIn = TIMER_COLORS.filter((c) => ORDER[c].includes(id))
+  const usedIn = SYMBOL_COLORS.filter((c) => ORDER[c].includes(id))
     .map((c) => `${chip(c)} ${ORDER[c].indexOf(id) + 1}番目`).join('　');
 
   return `
@@ -129,7 +126,24 @@ function modulePage(id) {
       </dl>
       <p class="hint">表は上から順に確認し、<strong>最初に当てはまったもの</strong>を実行する。</p>
     </section>
+    ${mod.symbolTable ? symbolTable() : ''}
     ${groups}`;
+}
+
+// 記号表：番号（1〜12）と段（3つずつ）
+function symbolTable() {
+  const rows = [];
+  for (let r = 0; r < SYMBOL_IDS.length / 3; r++) {
+    const cells = SYMBOL_IDS.slice(r * 3, r * 3 + 3).map((id) => `
+      <div class="symtable__cell"><span class="symtable__no">${symbolNo(id)}</span>${symbolSvg(id, 44)}</div>`).join('');
+    rows.push(`<div class="symtable__row"><span class="symtable__row-label">${r + 1}段</span>${cells}</div>`);
+  }
+  return `
+    <section class="sheet">
+      <h2 class="sheet__title">記号表</h2>
+      <p class="lead">爆弾側に記号の形を説明してもらい、この表から探す。<strong>同じ段の記号は仲間</strong>。</p>
+      <div class="symtable">${rows.join('')}</div>
+    </section>`;
 }
 
 // ---------- 画面の切り替え ----------
