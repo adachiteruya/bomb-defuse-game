@@ -20,7 +20,7 @@
 | 6 | 本番用ネットワークを確認する | ✅ 完了（発表も飲み会も研究室の Wi-Fi） |
 | 7 | Node.js サーバの土台 | ✅ 完了 |
 | 8 | 通信メッセージの形式 | ✅ 完了 |
-| 9 | Arduino とサーバの WebSocket 通信 | 未着手（**次にやる**） |
+| 9 | Arduino とサーバの WebSocket 通信 | 🔧 接続部分は確認済み（`arduino/ws_check/`）。残りは入力（ボタン・ダイヤル・ワイヤー）と `submit`。配線（#3）と一緒に進める |
 | 10 | ゲーム進行ロジック | ✅ 完了（`server/game.js`、仮の爆弾 `web/dev/`） |
 | 11 | Mac の記号画面 | 未着手（`web/dev/` の記号画面部分が下書きになる） |
 | 12 | マニュアル画面をサーバと接続 | 未着手（ミス時に振動・赤く光る） |
@@ -33,7 +33,7 @@
 なし
 
 ## 次にやること
-1. **#9 Arduino の WebSocket 通信**：`ArduinoHttpClient` の `WebSocketClient` と `ArduinoJson` を使う。`hello` → `wires` → `state` を受け取って4桁の数字をマトリクスに流す（#5 も一緒に進む）→ 確定で `submit`。切断したらつなぎ直す
+1. **#9 の残り**（接続は確認済み）：`ArduinoHttpClient` の `WebSocketClient` と `ArduinoJson` を使う。`hello` → `wires` → `state` を受け取って4桁の数字をマトリクスに流す（#5 も一緒に進む）→ 確定で `submit`。切断したらつなぎ直す
 2. **#3 配線 → #4 測定**：spec.md 5.1 のピン表どおりに、少しずつ組んでテスト用スケッチで確かめる
 3. #11 記号画面、#12 マニュアルの接続、#13 演出
 
@@ -41,11 +41,13 @@
 - **構成**：残り時間は爆弾の7セグLED（爆弾役だけが見る）。4桁の数字は LEDマトリクス。Mac の画面は爆弾の一部で、色付きの記号を4つ出す。**記号の色**で解除の順番と表（グループA・B）が決まる
 - **モジュール**：ボタン（4色LEDの光り方）、ダイヤル（4桁の数字）、ワイヤー（LEDの点滅）、記号（画面の記号。オリジナル12個）。光センサーは会場の明るさで不安定なのでやめた（CdSセルと10kΩは予備として手元にある）
 - **通信**：役は bomb / screen / manual。manual には爆弾の情報を送らない。Arduino は確定のたびに `submit`、ワイヤーが変わったら `wires` を送る
-- **ネットワーク**：研究室の Wi-Fi（2.4GHz、WPA3）で Arduino も接続できた。Mac の IP アドレスは変わることがあるので、`npm start` に出る「Arduino の接続先」に合わせて `arduino_secrets.h` を直す
+- **ネットワーク**：研究室の Wi-Fi（2.4GHz、WPA3）で Arduino も接続でき、WebSocket もつながりっぱなしで安定。Mac の IP アドレスは変わることがあるので、`npm start` に出る「Arduino の接続先」に合わせて `arduino_secrets.h` を直す
 - **ハード**：**D9 は使わない**（折れたリード線が埋まっている）。7セグは Grove 製（TM1637）で D11 / D12、Grove の変換ケーブルでつなぐ
 
 ## つまずいたこと・メモ
 - **Wi-Fi 接続の失敗**：原因は `arduino_secrets.h` のパスワードを書き換え忘れていたこと
 - **ファームウェア更新**：Arduino IDE のファームウェアアップデーターが失敗し、Wi-Fi チップが書き込みモードで止まった。Arduino 公式の `uno-r4-wifi-usb-bridge`（0.6.1）の `espflash` で直接書き込んで復旧した。今は 0.6.1
 - **npm install**：Mac の `~/.npm` の権限エラーが出る。`sudo chown -R 501:20 "/Users/adachi/.npm"` で直る（または `--cache` で別のフォルダを指定）
+- **WebSocket の接続確認（2026-12-16、研究室）**：ゲーム1回分の `state`・`timer` を受け取れ、マトリクスに残り秒数も出た。何も届かない状態でも5分半つなぎ直しなし。最初は約50秒ごとにつなぎ直していたが、原因はスケッチ側。ArduinoHttpClient は pong を受け取ると中で読み捨てて `parseMessage()` が 0 を返すので、「何か届いたか」は `parseMessage()` の前に `wifi.available()` で見る
+- **ライブラリ**：`arduino-cli` の作業用フォルダに ArduinoGraphics、ArduinoHttpClient、ArduinoJson 7.4.3 を入れた。Arduino IDE で書き込むときは、IDE のライブラリマネージャーで同じものを入れる
 - **正解の表示**：Mac の画面とターミナルは爆弾役から見えるので、正解は `DEBUG=1 npm start` のときだけ出す
