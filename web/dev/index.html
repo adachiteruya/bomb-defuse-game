@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>仮の爆弾（開発用）</title>
+  <style>
+    :root { color-scheme: dark; --bg: #15171b; --panel: #1f2228; --line: #343841; --ink: #e9e9ea; --soft: #9aa0a8; --ok: #3fb96b; --ng: #e5383b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+    main { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+    h1 { margin: 0; font-size: 18px; }
+    .note { margin: 0; color: var(--soft); font-size: 13px; }
+    .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; align-content: start; }
+    h2 { margin: 0; font-size: 15px; color: var(--soft); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: #2b2f36; color: var(--ink); cursor: pointer; }
+    button:hover { background: #353a42; }
+    button.primary { background: #c0392b; border-color: #c0392b; font-weight: 700; }
+    .phase { font-weight: 800; }
+    .symbols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: #000; border-radius: 8px; padding: 12px 8px; min-height: 96px; }
+    .sym-cell { display: grid; justify-items: center; gap: 4px; padding: 4px 0; border-radius: 6px; }
+    .sym-cell.is-selected { outline: 2px solid #fff; }
+    .sym-cell span { color: #bbb; font-weight: 700; }
+    .seg { font: 700 40px/1 ui-monospace, Menlo, monospace; color: #ff3b30; background: #000; padding: 6px 12px; border-radius: 6px; letter-spacing: 2px; }
+    .serial { font: 700 24px/1 ui-monospace, Menlo, monospace; letter-spacing: 6px; }
+    .leds { display: flex; gap: 14px; }
+    .led { width: 26px; height: 26px; border-radius: 50%; background: #333; border: 2px solid #444; }
+    .led.on { background: var(--c); box-shadow: 0 0 10px var(--c); }
+    .led.blink { animation: blink 0.8s steps(1) infinite; background: var(--c); box-shadow: 0 0 10px var(--c); }
+    @keyframes blink { 50% { background: #333; box-shadow: none; } }
+    .presses { font-family: ui-monospace, Menlo, monospace; min-width: 6em; }
+    label { display: inline-flex; gap: 6px; align-items: center; }
+    .log { font: 12px/1.4 ui-monospace, Menlo, monospace; color: var(--soft); max-height: 220px; overflow: auto; white-space: pre-wrap; margin: 0; }
+    .ok { color: var(--ok); } .ng { color: var(--ng); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>仮の爆弾（開発用）</h1>
+  <p class="note">Arduino の代わりにブラウザで爆弾を操作する（Issue #10）。この1ページで「記号画面（screen）」と「爆弾（bomb）」の2つとしてサーバにつながる。マニュアルは別のタブかスマホで開く。</p>
+
+  <div class="grid">
+    <section>
+      <h2>記号画面（Mac の画面の代わり）</h2>
+      <div class="row">段階: <span class="phase" id="phase">-</span>　解除: <span id="solved">-</span>/3　ミス: <span id="mistakes">-</span></div>
+      <div class="row note" id="ready"></div>
+      <div class="symbols" id="symbols"></div>
+      <div class="row">
+        <button class="primary" id="start">開始</button>
+        <button id="reset">リセット</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>爆弾（Arduino の代わり）</h2>
+      <div class="row"><span class="seg" id="seg">-:--</span></div>
+      <div class="row">4桁の数字: <span class="serial" id="serial">----</span></div>
+      <div class="leds" id="leds"></div>
+
+      <div class="row">ボタン:
+        <button id="btnL">左</button><button id="btnR">右</button>
+        <span class="presses" id="presses">（なし）</span>
+      </div>
+      <div class="row" id="dial">ダイヤル:</div>
+      <div class="row" id="wires">ワイヤー（チェック＝刺さっている）:</div>
+      <div class="row"><button class="primary" id="submit">確定</button><span id="result"></span></div>
+    </section>
+  </div>
+
+  <section>
+    <h2>通信ログ</h2>
+    <pre class="log" id="log"></pre>
+  </section>
+</main>
+<script type="module" src="dev.js"></script>
+</body>
+</html>

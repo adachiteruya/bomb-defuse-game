@@ -1,8 +1,8 @@
 // Mac で動かすゲームサーバ（Issue #7）
 // - express で web/ と shared/ を配信する（マニュアル・記号画面がここから読み込む）
 // - /ws で WebSocket を受け付け、接続ごとに役（bomb / screen / manual）を覚える
-// - ゲームの進行（開始・判定・タイマー）は Issue #10 で game.js に実装する
-// 起動: npm start
+// - ゲームの進行（開始・判定・タイマー）は game.js（Issue #10）
+// 起動: npm start（DEBUG=1 npm start で、今のモジュールと正解をターミナルに出す）
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,14 +10,45 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
 import {
-  WS_PATH, ROLES, parseClientMessage, stateFor, errorMessage,
+  WS_PATH, ROLES, TIMER_ROLES, parseClientMessage, stateFor, errorMessage,
 } from '../shared/protocol.js';
+import { matchRule, MODULES } from '../shared/rules.js';
+import { Game } from './game.js';
 
 const PORT = Number(process.env.PORT) || 8000;
+// Mac の画面は爆弾役から見えるので、正解はふだん表示しない
+const DEBUG = process.env.DEBUG === '1';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// ---------- ゲームの状態（#10 で中身を作る） ----------
-const game = { phase: 'idle', bomb: null, solved: 0, mistakes: 0, endAt: null };
+// ---------- ゲームの進行 ----------
+const game = new Game({
+  events: {
+    onChange: () => { broadcastState(); logProgress(); },
+    onResult: (ok) => {
+      console.log(ok ? '[正解]' : `[ミス] ${game.mistakes}回目（残り ${game.remaining} 秒）`);
+      for (const [ws, c] of clients) if (c.role) send(ws, { type: 'result', ok, mistakes: game.mistakes });
+    },
+    onTimer: (remaining) => sendToRoles(TIMER_ROLES, { type: 'timer', remaining }),
+  },
+});
+setInterval(() => game.tick(), 100);
+
+let lastLogged = '';
+function logProgress() {
+  const key = `${game.phase}/${game.solved}`;
+  if (key === lastLogged) return;
+  lastLogged = key;
+  if (game.phase === 'playing') {
+    console.log(`[進行] 解除 ${game.solved}/3`);
+    if (DEBUG) {
+      const id = game.currentModule;
+      const { rule } = matchRule(id, game.bomb, game.remaining);
+      console.log(`  DEBUG: 今は ${MODULES[id].name} → ${rule.then}  正解 ${JSON.stringify(rule.answer(game.bomb))}`);
+    }
+  } else {
+    console.log(`[段階] ${game.phase}`);
+  }
+}
 
 // ---------- HTTP（ファイルの配信） ----------
 const app = express();
@@ -35,8 +66,11 @@ const send = (ws, msg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringif
 
 // 役ごとに中身を変えて全員へ送る（manual には爆弾の情報が入らない）
 export function broadcastState() {
-  for (const [ws, c] of clients) if (c.role) send(ws, stateFor(c.role, game));
+  const snap = game.snapshot();
+  for (const [ws, c] of clients) if (c.role) send(ws, stateFor(c.role, snap));
 }
+
+const bombCount = () => [...clients.values()].filter((c) => c.role === 'bomb').length;
 
 // 指定した役の機器へ同じメッセージを送る
 export function sendToRoles(roles, msg) {
@@ -63,15 +97,28 @@ wss.on('connection', (ws, req) => {
       case 'hello':
         c.role = msg.role;
         console.log(`[hello] ${c.addr} → ${c.role}  （${counts()}）`);
-        send(ws, stateFor(c.role, game));
+        send(ws, stateFor(c.role, game.snapshot()));
+        if (c.role === 'bomb') game.setBombConnected(true);
+        if (c.role === 'bomb' || c.role === 'screen') {
+          if (game.phase === 'playing') send(ws, { type: 'timer', remaining: game.remaining });
+        }
         break;
-      case 'start':
+      case 'wires':
+        game.setPulledWires(msg.pulled);
+        break;
+      case 'start': {
+        const why = game.start();
+        if (why) { console.log(`[開始できない] ${why}`); send(ws, errorMessage(why)); }
+        break;
+      }
       case 'reset':
-      case 'submit':
-        // TODO(#10): ゲームの進行を実装する
-        console.log(`[${msg.type}] ${label(c)}（まだ実装していません）`);
-        send(ws, errorMessage(`${msg.type} はまだ実装していません（Issue #10）`));
+        game.reset();
         break;
+      case 'submit': {
+        const why = game.submit(msg);
+        if (why) send(ws, errorMessage(why));
+        break;
+      }
       default:
         break;
     }
@@ -79,6 +126,7 @@ wss.on('connection', (ws, req) => {
 
   ws.on('close', () => {
     clients.delete(ws);
+    if (c.role === 'bomb' && bombCount() === 0) game.setBombConnected(false);
     console.log(`[切断] ${label(c)} ${c.addr}  （${counts()}）`);
   });
 });

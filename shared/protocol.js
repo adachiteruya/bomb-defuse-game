@@ -12,6 +12,7 @@ export const PHASES = ['idle', 'playing', 'cleared', 'exploded'];
 export const CLIENT_TYPES = {
   hello:  null,          // 誰でも
   submit: ['bomb'],
+  wires:  ['bomb'],      // 抜けているワイヤーが変わったとき（開始前のチェックに使う）
   start:  ['screen'],
   reset:  ['screen'],
 };
@@ -40,12 +41,16 @@ export function parseClientMessage(text, role) {
     const { presses, dial, wires } = msg;
     if (!Array.isArray(presses) || !presses.every((p) => p === 'L' || p === 'R')) return { ok: false, error: 'presses は "L" か "R" の配列にしてください' };
     if (!Number.isInteger(dial) || dial < 1 || dial > 4) return { ok: false, error: 'dial は 1〜4 の整数にしてください' };
-    if (!Array.isArray(wires) || !wires.every((w) => WIRE_COLORS.includes(w)) || new Set(wires).size !== wires.length) {
-      return { ok: false, error: `wires は ${WIRE_COLORS.join(' / ')} の配列（重複なし）にしてください` };
-    }
+    if (!isWireList(wires)) return { ok: false, error: `wires は ${WIRE_COLORS.join(' / ')} の配列（重複なし）にしてください` };
+  }
+  if (msg.type === 'wires' && !isWireList(msg.pulled)) {
+    return { ok: false, error: `pulled は ${WIRE_COLORS.join(' / ')} の配列（重複なし）にしてください` };
   }
   return { ok: true, msg };
 }
+
+// ワイヤーの色の配列か（重複なし）
+const isWireList = (w) => Array.isArray(w) && w.every((c) => WIRE_COLORS.includes(c)) && new Set(w).size === w.length;
 
 // submit を judge() に渡す入力に変える（記号モジュールはダイヤルの目盛りを選んだ位置として使う）
 export function submitToInput(moduleId, submit) {
@@ -55,7 +60,8 @@ export function submitToInput(moduleId, submit) {
 }
 
 // ---------- サーバ → 機器 のメッセージを組み立てる ----------
-// game = { phase, bomb: generateState() の結果, solved: 解除した数, mistakes, endAt }
+// game = { phase, bomb: generateState() の結果, solved: 解除した数, mistakes, endAt,
+//          ready: { bomb: 爆弾がつながっているか, wires: ワイヤーが全部刺さっているか } }
 export function stateFor(role, game, now = Date.now()) {
   const base = { type: 'state', phase: game.phase, mistakes: game.mistakes };
   const b = game.bomb;
@@ -65,7 +71,10 @@ export function stateFor(role, game, now = Date.now()) {
         ? { ...base, serial: b.serial, leds: b.leds, remaining: game.endAt ? remainingSec(game.endAt, now) : null }
         : base;
     case 'screen':
-      return b ? { ...base, symbols: b.symbols, symbolColor: b.symbolColor, solved: game.solved } : base;
+      // 開始前は、始められるかどうか（爆弾の接続・ワイヤー）を知らせる
+      return b
+        ? { ...base, symbols: b.symbols, symbolColor: b.symbolColor, solved: game.solved, ready: game.ready }
+        : { ...base, ready: game.ready };
     case 'manual':
       return base; // 指示役には爆弾の情報を送らない
     default:

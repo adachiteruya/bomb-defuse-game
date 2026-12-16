@@ -19,6 +19,10 @@ ok('{"type":"hello","role":"bomb"}', null, 'hello');
 ok('{"type":"submit","presses":["L","R"],"dial":3,"wires":["blue"]}', 'bomb', 'submit');
 ok('{"type":"submit","presses":[],"dial":1,"wires":[]}', 'bomb', '空の submit');
 ok('{"type":"start"}', 'screen', 'start');
+ok('{"type":"wires","pulled":["red","white"]}', 'bomb', 'wires');
+ok('{"type":"wires","pulled":[]}', 'bomb', '空の wires');
+ng('{"type":"wires","pulled":["green"]}', 'bomb', 'wires にない色');
+ng('{"type":"wires","pulled":[]}', 'screen', 'screen が wires');
 ng('こんにちは', 'bomb', 'JSON でない');
 ng('{"role":"bomb"}', null, 'type がない');
 ng('{"type":"hello","role":"timer"}', null, '知らない role');
@@ -32,18 +36,21 @@ ng('{"type":"submit","presses":[],"dial":2,"wires":["red","red"]}', 'bomb', 'ワ
 
 // ---------- 役ごとの情報 ----------
 const now = 1_000_000;
-const game = { phase: 'playing', bomb: generateState(), solved: 1, mistakes: 2, endAt: now + TIME_LIMIT_SEC * 1000 };
+const game = {
+  phase: 'playing', bomb: generateState(), solved: 1, mistakes: 2, endAt: now + TIME_LIMIT_SEC * 1000,
+  ready: { bomb: true, wires: true },
+};
 const bomb = stateFor('bomb', game, now);
 const screen = stateFor('screen', game, now);
 const manual = stateFor('manual', game, now);
 const BOMB_ONLY = ['serial', 'leds', 'remaining'];
-const SCREEN_ONLY = ['symbols', 'symbolColor', 'solved'];
+const SCREEN_ONLY = ['symbols', 'symbolColor', 'solved', 'ready'];
 
 check(BOMB_ONLY.every((k) => k in bomb) && SCREEN_ONLY.every((k) => !(k in bomb)), 'bomb には爆弾の表示だけ');
 check(SCREEN_ONLY.every((k) => k in screen) && BOMB_ONLY.every((k) => !(k in screen)), 'screen には記号だけ（残り時間は出さない）');
 check(Object.keys(manual).sort().join() === 'mistakes,phase,type', 'manual には爆弾の情報を送らない');
 check(bomb.remaining === TIME_LIMIT_SEC, '開始直後の残り時間は 180');
-check(Object.keys(stateFor('screen', { phase: 'idle', bomb: null, mistakes: 0 })).sort().join() === 'mistakes,phase,type', '開始前は記号を送らない');
+check(Object.keys(stateFor('screen', { phase: 'idle', bomb: null, mistakes: 0, ready: {} })).sort().join() === 'mistakes,phase,ready,type', '開始前は記号を送らない');
 
 // ---------- 残り秒数 ----------
 check(remainingSec(now + 180000, now) === 180, '180.000 秒 → 180');

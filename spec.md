@@ -57,8 +57,9 @@
 | ルール定義 | `shared/rules.js`、`shared/symbols.js`（ES Module。ブラウザと Node.js の両方で読める） | 【決定】実装済み |
 | 解除マニュアル | HTML / CSS / JavaScript（ビルドなし） | 【決定】実装済み（サーバとの接続は未実装） |
 | 通信メッセージ | `shared/protocol.js`（形式の確認、役ごとのメッセージの組み立て） | 【決定】実装済み |
-| 検証 | `scripts/check-rules.js`、`scripts/check-protocol.js`（Node.js） | 【決定】実装済み |
-| サーバ | Node.js 22（express 4 + ws 8）。`server/index.js` | 【決定】土台は実装済み（Issue #7）。ゲームの進行は未実装（Issue #10） |
+| 検証 | `scripts/check-rules.js`、`scripts/check-protocol.js`、`scripts/check-game.js`（Node.js） | 【決定】実装済み |
+| サーバ | Node.js 22（express 4 + ws 8）。`server/index.js`（通信）、`server/game.js`（ゲームの進行） | 【決定】実装済み（Issue #7、#10） |
+| 仮の爆弾（開発用） | `web/dev/`。ブラウザで記号画面と爆弾の代わりをする | 【決定】実装済み（Issue #10） |
 | 記号画面（Mac） | HTML / CSS / JavaScript | 【案】未着手（Issue #11） |
 | Arduino | Arduino 言語（WiFiS3、Arduino_LED_Matrix、ArduinoGraphics、TM1637 のライブラリ、WebSocket クライアントのライブラリ） | 【案】未着手 |
 
@@ -70,13 +71,17 @@ shared/rules.js         ルール定義（マニュアル表示・正誤判定�
 shared/symbols.js       記号モジュールの記号（SVG）と記号表の番号・段
 shared/protocol.js      通信メッセージの形式と組み立て
 server/index.js         ゲームサーバ（ファイルの配信と WebSocket）
+server/game.js          ゲームの進行（開始・判定・ミス・タイマー）
+web/dev/                仮の爆弾（開発用。Arduino なしで遊べる）
 web/manual/             解除マニュアル画面（スマホ向け）
 scripts/check-rules.js  ルールの総当たりチェック
 scripts/check-protocol.js 通信メッセージのチェック
+scripts/check-game.js   ゲーム進行のチェック
 spec.md                 この仕様書
+PROGRESS.md             進捗メモ（いまの状況と次にやること）
 CLAUDE.md               開発ルール
 ```
-今後、`server/game.js`（ゲームの進行）、`web/symbols/`（Mac の記号画面）、`arduino/`（ゲーム本体のスケッチ）を追加する予定。
+今後、`web/symbols/`（Mac の記号画面）、`arduino/`（ゲーム本体のスケッチ）を追加する予定。
 
 ---
 
@@ -91,7 +96,7 @@ CLAUDE.md               開発ルール
 | 爆発するミスの回数 | 3回 | `MAX_MISTAKES` |
 
 ### 3.2 ゲームの流れ 【決定】
-1. サーバが爆弾の状態をランダムに作り、タイマーを始める
+1. 記号画面の開始操作で、サーバが爆弾の状態をランダムに作り、タイマーを始める。**爆弾（Arduino）がつながっていて、ワイヤーが4本とも刺さっているときだけ始められる**
 2. 爆弾役は Mac の画面の **記号の色** を指示役に伝える
 3. 指示役はマニュアルの「順番」の表で、解除するモジュールと順番を調べる
 4. 1つ目のモジュールから順に、爆弾役が見たものを伝え、指示役がマニュアルで操作を調べて伝える
@@ -324,13 +329,15 @@ state = {
 - ダイヤルは可変抵抗を使う。ロータリーエンコーダは追加ギミックの候補
 
 ### 5.4 部品 【決定】
+2026-12-16 にすべての部品がそろった。
+
 | 部品 | 数 | 入手 |
 |---|---|---|
 | Arduino UNO R4 WiFi | 1 | 手持ち |
 | ブレッドボード（830穴） | 1 | 手持ち |
 | ジャンパー線（硬いコの字型） | 適量 | 手持ち |
-| LED 5mm（赤・青・緑・黄） | 各1以上 | 教授経由で Amazon に発注 |
-| タクトスイッチ 12mm（キャップ付き） | 3（左右は黒、確定は赤のキャップ） | 教授経由で Amazon に発注 |
+| LED 5mm（赤・青・緑・黄） | 各1以上 | 届いた（教授経由で Amazon） |
+| タクトスイッチ 12mm（キャップ付き） | 3（左右は黒、確定は赤のキャップ） | 届いた（教授経由で Amazon） |
 | ジャンパー線（柔らかいオス-オス） | 手持ち7本（赤2・黒2・茶3）＋40本 | 購入済み：コネクター付きコード QIオス1P×40 ↔ QIオス1P×40、200mm（秋月電子）。必要なのは約16本（Arduino から部品へ12本、抜くワイヤー4本）。抜くワイヤーには赤・青・黄・白を使う |
 | 可変抵抗 10kΩ Bカーブ とつまみ | 1 | 購入済み：JH16K6B103L20KC-H13（秋月電子）。つまみは白い線が1本入った黒いもの。目盛り 1〜4 の表示は別に用意する（紙のラベル、のちに外装の天板に印刷） |
 | 圧電スピーカー（発振回路なし） | 1 | 購入済み：村田製作所 PKM22EPPH4001-B0（秋月電子） |
@@ -378,6 +385,7 @@ state = {
 |---|---|---|---|
 | `hello` | 全員 | 接続した直後に役を名乗る | `{"type":"hello","role":"bomb"}` |
 | `submit` | bomb | 確定ボタンを押した瞬間の入力 | `{"type":"submit","presses":["L","R"],"dial":3,"wires":["blue"]}` |
+| `wires` | bomb | `hello` の直後と、抜けているワイヤーが変わったとき | `{"type":"wires","pulled":[]}` |
 | `start` | screen | ゲームを始める（新しい爆弾を作る） | `{"type":"start"}` |
 | `reset` | screen | 開始前の状態に戻す | `{"type":"reset"}` |
 
@@ -399,13 +407,15 @@ state = {
 ```jsonc
 // bomb へ
 {"type":"state","phase":"playing","serial":"4829","leds":{"red":"blink","blue":"on","green":"off","yellow":"off"},"remaining":180,"mistakes":0}
-// screen へ
-{"type":"state","phase":"playing","symbols":["s3","s10","s5","s7"],"symbolColor":"blue","mistakes":0,"solved":0}
+// screen へ（ready は開始できるかどうか：爆弾の接続と、ワイヤーが全部刺さっているか）
+{"type":"state","phase":"playing","symbols":["s3","s10","s5","s7"],"symbolColor":"blue","mistakes":0,"solved":0,"ready":{"bomb":true,"wires":true}}
 // manual へ
 {"type":"state","phase":"playing","mistakes":0}
 ```
 
 - 今がどのモジュールの番かは、どの機器にも送らない（順番を調べるのはプレイヤーの仕事）
+- `start` は、爆弾がつながっていて、最後に届いた `wires` の `pulled` が空のときだけ受け付ける。だめなときは理由を `error` で返す
+- プレイ中でないときの `submit` には `error` を返す
 - 正解すると `result` の後に `state`（screen には解除した数 `solved` が増えたもの）を送る。3つ解除すると `phase` が `cleared` になる
 - ミスすると残り時間が10秒減り、`result`（`ok:false`）の後に `state` を送る。3回目のミスで `phase` が `exploded` になる
 - Arduino は `timer` を受け取るたびに7セグLEDの表示を合わせる。届かない間は、自分で1秒ずつ減らして表示を続ける
@@ -445,21 +455,25 @@ GitHub Projects「爆弾解除ゲーム 開発」で管理する。
 ### 7.2 動かし方
 ```bash
 npm start               # サーバを起動（npm run serve でも同じ）
+DEBUG=1 npm start       # 今のモジュールと正解もターミナルに出す（Mac の画面は爆弾役から見えるので、本番では使わない）
+npm run check           # 下の3つのチェックをまとめて実行
 npm run check-rules     # ルールの総当たりチェック
 npm run check-protocol  # 通信メッセージのチェック
+npm run check-game      # ゲーム進行のチェック
 ```
 
 起動すると、次の3つの接続先が表示される。
 - マニュアル（この Mac）: `http://localhost:8000/web/manual/`
 - マニュアル（スマホ）: `http://<Mac の名前>.local:8000/web/manual/`
+- 仮の爆弾（開発用）: `http://localhost:8000/web/dev/`
 - Arduino: `ws://<Mac の IPv4 アドレス>:8000/ws`（IPv4 アドレスがないときは警告を出す）
 
 ポートは環境変数 `PORT` で変えられる（例: `PORT=3000 npm start`）。
 
-サーバの土台（Issue #7）の動き:
+サーバの動き:
 - `/web/` と `/shared/` を配信する。`/` はマニュアルに転送する
 - `/ws` で WebSocket を受け付け、`hello` で名乗った役を接続ごとに覚える。名乗った直後に、その役の `state` を送る
-- 形式が正しくないメッセージには `error` を返す。`start`・`reset`・`submit` は #10 で実装するまで `error` を返す
+- 形式が正しくないメッセージには `error` を返す
 - 接続・切断・エラーをターミナルに表示する（役ごとの接続数も出す）
 
 ### 7.3 公開しないもの
@@ -489,3 +503,5 @@ npm run check-protocol  # 通信メッセージのチェック
 | 2026-12-16 | サーバの土台（`server/index.js`、Issue #7）を追加。`npm start` で起動し、マニュアルもこのサーバから配信する |
 | 2026-12-16 | 研究室の Wi-Fi を確認。Arduino も接続でき、Mac のサーバにつながった。発表は研究室の Wi-Fi で行う。Arduino の Wi-Fi ファームウェアを 0.6.1 に更新。確認用スケッチ `arduino/wifi_check/` を追加 |
 | 2026-12-16 | 飲み会の会場も研究室とわかったため、ネットワークは研究室の Wi-Fi に一本化。トラベルルーターは不要 |
+| 2026-12-16 | LED とタクトスイッチが届き、すべての部品がそろった |
+| 2026-12-16 | ゲームの進行（`server/game.js`、Issue #10）と仮の爆弾（`web/dev/`）を追加。開始条件のため、爆弾から抜けているワイヤーを知らせる `wires` メッセージと、記号画面への `ready` を通信形式に追加 |
