@@ -4,8 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node server/index.js",
+    "serve": "node server/index.js",
     "check-rules": "node scripts/check-rules.js",
-    "check-protocol": "node scripts/check-protocol.js",
-    "serve": "python3 -m http.server 8000"
+    "check-protocol": "node scripts/check-protocol.js"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "ws": "^8.23.2"
   }
 }

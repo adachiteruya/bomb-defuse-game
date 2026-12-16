@@ -58,7 +58,7 @@
 | 解除マニュアル | HTML / CSS / JavaScript（ビルドなし） | 【決定】実装済み（サーバとの接続は未実装） |
 | 通信メッセージ | `shared/protocol.js`（形式の確認、役ごとのメッセージの組み立て） | 【決定】実装済み |
 | 検証 | `scripts/check-rules.js`、`scripts/check-protocol.js`（Node.js） | 【決定】実装済み |
-| サーバ | Node.js（express + ws） | 【案】未着手（Issue #7） |
+| サーバ | Node.js 22（express 4 + ws 8）。`server/index.js` | 【決定】土台は実装済み（Issue #7）。ゲームの進行は未実装（Issue #10） |
 | 記号画面（Mac） | HTML / CSS / JavaScript | 【案】未着手（Issue #11） |
 | Arduino | Arduino 言語（WiFiS3、Arduino_LED_Matrix、ArduinoGraphics、TM1637 のライブラリ、WebSocket クライアントのライブラリ） | 【案】未着手 |
 
@@ -69,13 +69,14 @@ UNO R4 WiFi の標準ライブラリ（WiFiS3）には WebSocket クライアン
 shared/rules.js         ルール定義（マニュアル表示・正誤判定・状態生成の共通データ）
 shared/symbols.js       記号モジュールの記号（SVG）と記号表の番号・段
 shared/protocol.js      通信メッセージの形式と組み立て
+server/index.js         ゲームサーバ（ファイルの配信と WebSocket）
 web/manual/             解除マニュアル画面（スマホ向け）
 scripts/check-rules.js  ルールの総当たりチェック
 scripts/check-protocol.js 通信メッセージのチェック
 spec.md                 この仕様書
 CLAUDE.md               開発ルール
 ```
-今後、`server/`（Node.js サーバ）、`web/symbols/`（Mac の記号画面）、`arduino/`（スケッチ）を追加する予定。
+今後、`server/game.js`（ゲームの進行）、`web/symbols/`（Mac の記号画面）、`arduino/`（スケッチ）を追加する予定。
 
 ---
 
@@ -438,10 +439,23 @@ GitHub Projects「爆弾解除ゲーム 開発」で管理する。
 
 ### 7.2 動かし方
 ```bash
-npm run serve        # http://localhost:8000/web/manual/ でマニュアルを表示
+npm start               # サーバを起動（npm run serve でも同じ）
 npm run check-rules     # ルールの総当たりチェック
 npm run check-protocol  # 通信メッセージのチェック
 ```
+
+起動すると、次の3つの接続先が表示される。
+- マニュアル（この Mac）: `http://localhost:8000/web/manual/`
+- マニュアル（スマホ）: `http://<Mac の名前>.local:8000/web/manual/`
+- Arduino: `ws://<Mac の IPv4 アドレス>:8000/ws`（IPv4 アドレスがないときは警告を出す）
+
+ポートは環境変数 `PORT` で変えられる（例: `PORT=3000 npm start`）。
+
+サーバの土台（Issue #7）の動き:
+- `/web/` と `/shared/` を配信する。`/` はマニュアルに転送する
+- `/ws` で WebSocket を受け付け、`hello` で名乗った役を接続ごとに覚える。名乗った直後に、その役の `state` を送る
+- 形式が正しくないメッセージには `error` を返す。`start`・`reset`・`submit` は #10 で実装するまで `error` を返す
+- 接続・切断・エラーをターミナルに表示する（役ごとの接続数も出す）
 
 ### 7.3 公開しないもの
 - `gemini_log.pdf`（Gemini との対話ログ。`.gitignore` 済み）
@@ -468,3 +482,4 @@ npm run check-protocol  # 通信メッセージのチェック
 | 2026-12-12 | 7セグLEDモジュールと Grove 変換ケーブルを購入済みに更新 |
 | 2026-12-16 | 構成変更（3.9）を決定。光センサーをやめて記号モジュールを追加。残り時間は7セグLEDで爆弾役だけが見て、順番を決める色は Mac の画面の記号の色にした |
 | 2026-12-16 | 通信メッセージの形式を決定（6.2、`shared/protocol.js`）。残り秒数は切り上げの整数にした |
+| 2026-12-16 | サーバの土台（`server/index.js`、Issue #7）を追加。`npm start` で起動し、マニュアルもこのサーバから配信する |

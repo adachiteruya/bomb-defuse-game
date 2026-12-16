@@ -11,7 +11,7 @@ Web と Arduino を組み合わせた、2人協力型の爆弾解除ゲームで
 | Mac（サーバ・記号画面） | ゲームの進行管理、ランダムな状態の生成、正誤判定。画面は爆弾の一部として色付きの記号を4つ表示し、記号の色で解除順を示す |
 | スマートフォン（指示役） | 解除マニュアルを表示。ミス時に振動・警告 |
 
-3台を同じ Wi-Fi につなぎ、WebSocket でリアルタイムに通信します（実装予定）。
+3台を同じ Wi-Fi につなぎ、WebSocket でリアルタイムに通信します（サーバの土台は実装済み、ゲームの進行は実装中）。
 
 詳しい仕様は [spec.md](spec.md)、開発ルールは [CLAUDE.md](CLAUDE.md) にまとめています。
 
@@ -22,6 +22,7 @@ shared/rules.js         ルール定義（マニュアル表示・正誤判定�
 shared/symbols.js       記号モジュールの記号（SVG）
 shared/protocol.js      通信メッセージの形式
 web/manual/             解除マニュアル画面（スマホ向け）
+server/index.js         ゲームサーバ（ファイルの配信と WebSocket）
 scripts/check-rules.js  ルールの総当たりチェック
 scripts/check-protocol.js 通信メッセージのチェック
 spec.md                 仕様書
@@ -30,13 +31,19 @@ CLAUDE.md               開発ルール
 
 ## 使い方
 
-### マニュアルを表示する
+### はじめに（1回だけ）
 
 ```bash
-npm run serve
+npm install
 ```
 
-ブラウザで http://localhost:8000/web/manual/ を開きます。
+### サーバを起動する
+
+```bash
+npm start
+```
+
+マニュアルや Arduino の接続先がターミナルに表示されます。ブラウザで http://localhost:8000/web/manual/ を開くとマニュアルが見られます。
 スマホから開くときは、同じ Wi-Fi につないで `http://<Macの名前>.local:8000/web/manual/` を開きます（Macの名前は `scutil --get LocalHostName` で確認できます）。
 
 ### ルールを確認する
