@@ -22,9 +22,12 @@ shared/rules.js         ルール定義（マニュアル表示・正誤判定�
 shared/symbols.js       記号モジュールの記号（SVG）
 shared/protocol.js      通信メッセージの形式
 web/manual/             解除マニュアル画面（スマホ向け）
+web/symbols/            記号画面（Mac）
 server/index.js         ゲームサーバ（ファイルの配信と WebSocket）
 server/game.js          ゲームの進行
 web/dev/                仮の爆弾（開発用）
+arduino/bomb/           爆弾本体のスケッチ
+arduino/hw_test/        配線の確認スケッチ
 scripts/check-rules.js  ルールの総当たりチェック
 scripts/check-protocol.js 通信メッセージのチェック
 scripts/check-game.js   ゲーム進行のチェック
@@ -48,6 +51,15 @@ npm start
 ```
 
 マニュアルや Arduino の接続先がターミナルに表示されます。ブラウザで http://localhost:8000/web/manual/ を開くとマニュアルが見られます。
+
+### 本番の遊び方
+
+1. `npm start` でサーバを起動し、表示される「Arduino の接続先」の IP アドレスを確かめる
+2. `arduino/bomb/arduino_secrets.h.example` をコピーして `arduino_secrets.h` を作り、Wi-Fi の名前・パスワードと、1 の IP アドレスを書く（公開しない）
+3. `arduino/bomb/bomb.ino` を Arduino に書き込む。ライブラリは ArduinoGraphics、ArduinoHttpClient、ArduinoJson を入れておく
+4. Mac のブラウザで http://localhost:8000/web/symbols/ を開く（F キーで全画面）。「爆弾：つながっています」と出ればOK
+5. 指示役はスマホで `http://<MacのIPアドレス>:8000/web/manual/` を開く
+6. 記号画面でスペースキーを押すと開始。R キーで最初の画面に戻る
 
 ### Arduino なしで遊ぶ（開発用）
 
@@ -81,7 +93,7 @@ npm run check
 | ピン | 部品 |
 |---|---|
 | D2 / D3 / D4 / D5 | LED 赤 / 青 / 緑 / 黄 |
-| D6 / D7 / D8 | 左ボタン / 右ボタン / 確定ボタン |
+| D6 / D7 / D8 | 確定ボタン / 右ボタン / 左ボタン |
 | D10 | 圧電スピーカー |
 | A0 | 可変抵抗（ダイヤル） |
 | A2 / A3 / A4 / A5 | 抜くワイヤー 赤 / 青 / 黄 / 白 |

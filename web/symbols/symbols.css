@@ -1,0 +1,35 @@
+/* 記号画面（Mac）：爆弾の一部。爆弾役だけが見る */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #050506; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; }
+#app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+
+.status { display: flex; justify-content: space-between; align-items: center; padding: 2vh 3vw; font-size: 2.2vh; color: #777; }
+.mistakes { font-size: 4vh; letter-spacing: 1vw; }
+.mistakes .x { color: #e5383b; }
+.mistakes .o { color: #333; }
+.conn.ok { color: #3a6; }
+.conn.ng { color: #e5383b; }
+
+.board { display: grid; place-items: center; }
+.symbols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3vw; width: 92vw; }
+.cell { display: grid; justify-items: center; gap: 3vh; }
+.cell svg { width: min(20vw, 52vh); height: auto; }
+.cell .num { font-size: 6vh; font-weight: 800; color: #bbb; }
+
+.overlay { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 2vh; background: rgba(5, 5, 6, 0.92); }
+.overlay[hidden] { display: none; }
+.overlay h1 { margin: 0; font-size: 12vh; letter-spacing: 0.1em; }
+.overlay p { margin: 0; font-size: 3.5vh; color: #aaa; }
+.ready { list-style: none; margin: 1vh 0 0; padding: 0; font-size: 3vh; display: grid; gap: 1vh; }
+.ready .ok { color: #3a6; }
+.ready .ng { color: #e5383b; }
+.hint { font-size: 2.6vh !important; color: #666 !important; margin-top: 3vh !important; }
+
+.overlay.cleared h1 { color: #3fb96b; }
+.overlay.exploded { background: rgba(80, 0, 0, 0.92); animation: flash 0.25s steps(1) 6; }
+.overlay.exploded h1 { color: #ff5a4f; }
+@keyframes flash { 50% { background: #fff; } }
+
+/* ミスしたとき、画面のふちを赤く光らせる */
+body.miss::after { content: ""; position: fixed; inset: 0; box-shadow: inset 0 0 12vh 3vh #e5383b; pointer-events: none; animation: fade 0.8s forwards; }
+@keyframes fade { to { opacity: 0; } }

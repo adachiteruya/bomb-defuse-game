@@ -142,6 +142,7 @@ function lanAddresses() {
 server.listen(PORT, () => {
   const host = os.hostname().replace(/\.local$/, '');
   console.log(`サーバを起動しました（ポート ${PORT}）`);
+  console.log(`  記号画面:     http://localhost:${PORT}/web/symbols/`);
   console.log(`  マニュアル:   http://localhost:${PORT}/web/manual/`);
   console.log(`  スマホから:   http://${host}.local:${PORT}/web/manual/`);
   const ips = lanAddresses();
