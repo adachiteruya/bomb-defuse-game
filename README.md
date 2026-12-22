@@ -59,7 +59,8 @@ npm start
 3. `arduino/bomb/bomb.ino` を Arduino に書き込む。ライブラリは ArduinoGraphics、ArduinoHttpClient、ArduinoJson を入れておく
 4. Mac のブラウザで http://localhost:8000/web/symbols/ を開く（F キーで全画面）。「爆弾：つながっています」と出ればOK
 5. 指示役はスマホで `http://<MacのIPアドレス>:8000/web/manual/` を開く
-6. 記号画面でスペースキーを押すと開始。R キーで最初の画面に戻る
+6. スマホの「基本」で爆弾役と指示役の名前を入れて「スタート」（Mac のスペースキーでも開始できる）。始まると「順番」以降のページが開く
+7. クリアすると残り時間でランキングに載る（Mac の `data/ranking.json` に保存。公開しない）。R キーで最初の画面に戻る
 
 ### Arduino なしで遊ぶ（開発用）
 

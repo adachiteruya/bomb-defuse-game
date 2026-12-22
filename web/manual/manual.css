@@ -216,3 +216,39 @@ body {
   position: absolute; top: 0; left: 4px;
   font-family: var(--mono); font-weight: 700; font-size: 12px; color: var(--ink-soft);
 }
+
+/* ---------- サーバとつながっているとき（名前・ランキング・ミスの知らせ） ---------- */
+.live { margin: 6px 0 0; font-size: 14px; font-weight: 700; min-height: 0; }
+.live:empty { display: none; }
+.live--playing { color: #ffd54f; }
+.live--cleared { color: #66bb6a; }
+.live--exploded { color: #ef5350; }
+
+.tab.is-locked { opacity: .3; cursor: not-allowed; } /* 幅を変えないよう、薄くするだけ（375px で1行に収める） */
+
+.sheet--live { border: 2px solid var(--accent); }
+.entry { display: grid; gap: 12px; }
+.entry label { display: grid; gap: 4px; font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+.entry input {
+  font: inherit; font-size: 17px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink);
+}
+.start-btn {
+  font: inherit; font-size: 18px; font-weight: 800; letter-spacing: .1em;
+  padding: 12px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); cursor: pointer;
+}
+.entry__error { margin: 0; color: var(--accent); font-weight: 700; }
+
+.rank { width: 100%; border-collapse: collapse; font-size: 15px; }
+.rank th, .rank td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+.rank thead th { font-size: 12px; color: var(--ink-soft); }
+.rank .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rank tr.is-last { background: var(--warn-bg); font-weight: 700; }
+
+/* ミスしたとき、画面全体を赤く光らせる */
+body.is-miss::after {
+  content: ""; position: fixed; inset: 0; z-index: 100; pointer-events: none;
+  background: rgba(229, 56, 59, .55);
+  animation: miss-flash .9s ease-out forwards;
+}
+@keyframes miss-flash { 0%, 30% { opacity: 1; } 15% { opacity: .2; } 100% { opacity: 0; } }

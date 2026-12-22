@@ -4,6 +4,7 @@ import {
   SYMBOL_COUNT, TIME_LIMIT_SEC, PENALTY_SEC, MAX_MISTAKES,
 } from '../../shared/rules.js';
 import { SYMBOL_IDS, symbolNo, symbolSvg } from '../../shared/symbols.js';
+import { WS_PATH, NAME_MAX } from '../../shared/protocol.js';
 
 const TABS = [
   { id: 'basics', label: '基本' },
@@ -19,6 +20,7 @@ const fmtTime = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2,
 // ---------- 各ページ ----------
 function basicsPage() {
   return `
+    <div id="entry"></div>
     <section class="sheet">
       <h2 class="sheet__title">ゲームの流れ</h2>
       <ol class="steps">
@@ -37,7 +39,7 @@ function basicsPage() {
         <div><dt>残り時間（7セグLED）</dt>
           <dd>制限時間は ${fmtTime(TIME_LIMIT_SEC)}。</dd></div>
         <div><dt>記号（Macの画面）</dt>
-          <dd>${SYMBOL_COUNT}つの記号が横に並び、下に 1〜${SYMBOL_COUNT} の番号が付いている。記号はすべて同じ色（${SYMBOL_COLORS.map((c) => chip(c)).join(' ')} のどれか）。</dd></div>
+          <dd>${SYMBOL_COUNT}つの記号が横に並び、下に<strong>画面での位置 1〜${SYMBOL_COUNT}</strong> が出ている（記号表の番号とは別）。記号はすべて同じ色（${SYMBOL_COLORS.map((c) => chip(c)).join(' ')} のどれか）。</dd></div>
         <div><dt>4桁の数字（LEDマトリクス）</dt>
           <dd>右から左へ流れて表示される。<strong>最初に流れてくる数字が「左から1番目」</strong>。</dd></div>
         <div><dt>4色LED</dt>
@@ -60,11 +62,12 @@ function basicsPage() {
     <section class="sheet sheet--warn">
       <h2 class="sheet__title">ミスしたとき</h2>
       <ul class="bullets">
-        <li>残り時間が <strong>${PENALTY_SEC}秒</strong> 減り、このスマホが振動する。</li>
+        <li>残り時間が <strong>${PENALTY_SEC}秒</strong> 減り、このスマホの画面が赤く光る（Android は振動もする）。</li>
         <li><strong>${MAX_MISTAKES}回</strong>ミスするか、時間切れになると爆発。</li>
         <li>順番を間違えても、そのモジュールの操作としては不正解になる。</li>
       </ul>
-    </section>`;
+    </section>
+    <div id="rank"></div>`;
 }
 
 function orderPage() {
@@ -147,14 +150,136 @@ function symbolTable() {
 }
 
 // ---------- 画面の切り替え ----------
+// ---------- サーバとつなぐ（名前の入力・ランキング・ミスの知らせ） ----------
+// 開始前は「基本」だけ見られる。ゲームが始まると「順番」以降も開く。
+// サーバにつながっていないときは、ふつうのマニュアルとして全部見られる。
+const live = { connected: false, phase: 'idle', mistakes: 0, names: null, finalRemaining: null, ranking: [], last: null, error: '' };
+let ws = null;
+const send = (msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isLocked = () => live.connected && live.phase === 'idle';
+
+// 入力中の名前（画面を書き直しても消えないように覚えておく）
+const draft = {
+  bomb: localStorage.getItem('name.bomb') ?? '',
+  manual: localStorage.getItem('name.manual') ?? '',
+};
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}${WS_PATH}`);
+  ws.onopen = () => { send({ type: 'hello', role: 'manual' }); live.connected = true; onLiveChange(true); };
+  ws.onclose = () => { live.connected = false; onLiveChange(true); setTimeout(connect, 2000); };
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'state') {
+      const phaseChanged = msg.phase !== live.phase;
+      Object.assign(live, { phase: msg.phase, mistakes: msg.mistakes, names: msg.names, finalRemaining: msg.finalRemaining });
+      if (phaseChanged) live.error = '';
+      onLiveChange(phaseChanged);
+    }
+    if (msg.type === 'ranking') { live.ranking = msg.list; live.last = msg.last; renderRank(); renderStatus(); }
+    if (msg.type === 'result' && !msg.ok) flashMiss();
+    if (msg.type === 'error') { live.error = msg.message; renderEntry(); }
+  };
+}
+
+function flashMiss() {
+  navigator.vibrate?.([200, 80, 200]); // Android だけ。iPhone のブラウザは振動できない
+  document.body.classList.remove('is-miss');
+  void document.body.offsetWidth;
+  document.body.classList.add('is-miss');
+}
+
+function onLiveChange(phaseChanged) {
+  renderStatus();
+  renderTabs();
+  if (isLocked() && currentTab() !== 'basics') { location.hash = 'basics'; return; }
+  if (phaseChanged) renderEntry();
+}
+
+function renderStatus() {
+  const el = document.getElementById('live');
+  if (!live.connected) { el.textContent = ''; el.className = 'live'; return; }
+  const marks = Array.from({ length: MAX_MISTAKES }, (_, i) => (i < live.mistakes ? '✕' : '・')).join('');
+  const text = {
+    idle: '開始前：名前を入れてスタート',
+    playing: `プレイ中　ミス ${marks}`,
+    cleared: `解除成功！　残り ${fmtTime(live.finalRemaining ?? 0)}${live.last ? `（${live.last}位）` : ''}`,
+    exploded: '爆発…',
+  }[live.phase];
+  el.textContent = text;
+  el.className = `live live--${live.phase}`;
+}
+
+function renderTabs() {
+  tabsEl.querySelectorAll('.tab').forEach((a) => {
+    const locked = isLocked() && a.dataset.tab !== 'basics';
+    a.classList.toggle('is-locked', locked);
+    if (locked) a.setAttribute('aria-disabled', 'true'); else a.removeAttribute('aria-disabled');
+  });
+}
+
+// 「基本」ページの上：名前の入力とスタート（開始前）、遊んでいる2人（プレイ中）
+function renderEntry() {
+  const el = document.getElementById('entry');
+  if (!el) return;
+  if (!live.connected) { el.innerHTML = ''; return; }
+  if (live.phase === 'playing') {
+    const n = live.names;
+    el.innerHTML = `<section class="sheet sheet--live"><h2 class="sheet__title">プレイ中</h2>
+      <p class="lead">${n ? `爆弾役 <strong>${esc(n.bomb)}</strong> ／ 指示役 <strong>${esc(n.manual)}</strong>` : 'がんばって！'}</p>
+      <p class="hint">「<a class="mod-link" href="#order">順番</a>」から始めよう。</p></section>`;
+    return;
+  }
+  const done = live.phase === 'cleared' || live.phase === 'exploded';
+  el.innerHTML = `<section class="sheet sheet--live">
+    <h2 class="sheet__title">${done ? 'もう一度遊ぶ' : 'プレイヤー'}</h2>
+    <form id="entry-form" class="entry">
+      <label>爆弾役の名前<input name="bomb" maxlength="${NAME_MAX}" required autocomplete="off" value="${esc(draft.bomb)}"></label>
+      <label>指示役（あなた）の名前<input name="manual" maxlength="${NAME_MAX}" required autocomplete="off" value="${esc(draft.manual)}"></label>
+      <button type="submit" class="start-btn">スタート</button>
+      ${live.error ? `<p class="entry__error">${esc(live.error)}</p>` : ''}
+      <p class="hint">スタートすると「順番」以降のページが開きます。爆弾側の準備ができてから押してください。</p>
+    </form></section>`;
+  const form = document.getElementById('entry-form');
+  form.addEventListener('input', (e) => {
+    draft[e.target.name] = e.target.value;
+    localStorage.setItem(`name.${e.target.name}`, e.target.value);
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const bomb = draft.bomb.trim(), manual = draft.manual.trim();
+    if (!bomb || !manual) return;
+    live.error = '';
+    send({ type: 'names', bomb, manual });
+    send({ type: 'start' });
+  });
+}
+
+function renderRank() {
+  const el = document.getElementById('rank');
+  if (!el) return;
+  if (!live.connected) { el.innerHTML = ''; return; }
+  const rows = live.ranking.map((r, i) => `<tr class="${live.last === i + 1 ? 'is-last' : ''}">
+      <th>${i + 1}</th><td>${esc(r.bomb)} ＆ ${esc(r.manual)}</td><td class="num">${fmtTime(r.remaining)}</td><td class="num">${'✕'.repeat(r.mistakes)}</td></tr>`).join('');
+  el.innerHTML = `<section class="sheet"><h2 class="sheet__title">ランキング（残り時間の多い順）</h2>
+    ${rows ? `<div class="table-wrap"><table class="rank"><thead><tr><th>位</th><th>ペア</th><th>残り</th><th>ミス</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : '<p class="lead">まだ記録がありません。最初のクリアを目指そう！</p>'}</section>`;
+}
+
+const currentTab = () => {
+  const id = location.hash.slice(1);
+  return TABS.some((t) => t.id === id) ? id : 'basics';
+};
+
 const tabsEl = document.getElementById('tabs');
 const pageEl = document.getElementById('page');
 
 tabsEl.innerHTML = TABS.map((t) => `<a class="tab" href="#${t.id}" data-tab="${t.id}">${t.label}</a>`).join('');
 
 function render() {
-  const id = location.hash.slice(1);
-  const current = TABS.some((t) => t.id === id) ? id : 'basics';
+  let current = currentTab();
+  if (isLocked() && current !== 'basics') current = 'basics';
   pageEl.innerHTML = current === 'basics' ? basicsPage()
     : current === 'order' ? orderPage()
     : modulePage(current);
@@ -164,8 +289,17 @@ function render() {
     if (on) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
     else a.removeAttribute('aria-current');
   });
+  renderTabs();
+  renderEntry();
+  renderRank();
   window.scrollTo(0, 0);
 }
 
+// 鍵のかかったタブは押しても開かない
+tabsEl.addEventListener('click', (e) => {
+  if (e.target.closest('.tab.is-locked')) e.preventDefault();
+});
+
 window.addEventListener('hashchange', render);
 render();
+connect();

@@ -10,20 +10,38 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
 import {
-  WS_PATH, ROLES, TIMER_ROLES, parseClientMessage, stateFor, errorMessage,
+  WS_PATH, ROLES, TIMER_ROLES, RANKING_ROLES, parseClientMessage, stateFor, errorMessage, rankingMessage,
 } from '../shared/protocol.js';
 import { matchRule, MODULES } from '../shared/rules.js';
 import { Game } from './game.js';
+import { Ranking } from './ranking.js';
 
 const PORT = Number(process.env.PORT) || 8000;
 // Mac の画面は爆弾役から見えるので、正解はふだん表示しない
 const DEBUG = process.env.DEBUG === '1';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+// ---------- ランキング ----------
+const ranking = new Ranking(path.join(ROOT, 'data', 'ranking.json'));
+let lastRank = null; // 直前にクリアした記録の順位
+
+// クリアした瞬間に記録を残す
+let prevPhase = 'idle';
+function recordIfCleared() {
+  if (game.phase === 'cleared' && prevPhase !== 'cleared') {
+    const names = game.names ?? { bomb: 'ななし', manual: 'ななし' };
+    lastRank = ranking.add({ bomb: names.bomb, manual: names.manual, remaining: game.finalRemaining, mistakes: game.mistakes });
+    console.log(`[ランキング] ${names.bomb} ＆ ${names.manual}  残り ${game.finalRemaining} 秒  ${lastRank} 位`);
+    sendToRoles(RANKING_ROLES, rankingMessage(ranking.list, lastRank));
+  }
+  if (game.phase === 'playing' && prevPhase !== 'playing') lastRank = null;
+  prevPhase = game.phase;
+}
+
 // ---------- ゲームの進行 ----------
 const game = new Game({
   events: {
-    onChange: () => { broadcastState(); logProgress(); },
+    onChange: () => { broadcastState(); logProgress(); recordIfCleared(); },
     onResult: (ok) => {
       console.log(ok ? '[正解]' : `[ミス] ${game.mistakes}回目（残り ${game.remaining} 秒）`);
       for (const [ws, c] of clients) if (c.role) send(ws, { type: 'result', ok, mistakes: game.mistakes });
@@ -52,8 +70,10 @@ function logProgress() {
 
 // ---------- HTTP（ファイルの配信） ----------
 const app = express();
-app.use('/web', express.static(path.join(ROOT, 'web')));
-app.use('/shared', express.static(path.join(ROOT, 'shared')));
+// ブラウザが古いファイルを使い続けないよう、毎回サーバに確かめさせる（ルールを変えたときにスマホが古いままにならないように）
+const noCache = { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') };
+app.use('/web', express.static(path.join(ROOT, 'web'), noCache));
+app.use('/shared', express.static(path.join(ROOT, 'shared'), noCache));
 app.get('/', (req, res) => res.redirect('/web/manual/'));
 
 const server = http.createServer(app);
@@ -99,6 +119,7 @@ wss.on('connection', (ws, req) => {
         console.log(`[hello] ${c.addr} → ${c.role}  （${counts()}）`);
         send(ws, stateFor(c.role, game.snapshot()));
         if (c.role === 'bomb') game.setBombConnected(true);
+        if (RANKING_ROLES.includes(c.role)) send(ws, rankingMessage(ranking.list, lastRank));
         if (c.role === 'bomb' || c.role === 'screen') {
           if (game.phase === 'playing') send(ws, { type: 'timer', remaining: game.remaining });
         }
@@ -109,6 +130,12 @@ wss.on('connection', (ws, req) => {
       case 'start': {
         const why = game.start();
         if (why) { console.log(`[開始できない] ${why}`); send(ws, errorMessage(why)); }
+        break;
+      }
+      case 'names': {
+        const why = game.setNames(msg);
+        if (why) send(ws, errorMessage(why));
+        else console.log(`[名前] 爆弾役 ${msg.bomb} ／ 指示役 ${msg.manual}`);
         break;
       }
       case 'reset':

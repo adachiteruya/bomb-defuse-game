@@ -13,3 +13,6 @@ gemini_log.pdf
 
 # Arduino の Wi-Fi 設定（パスワードを含むので公開しない）
 arduino_secrets.h
+
+# ランキング（参加者の名前が入るので公開しない）
+data/

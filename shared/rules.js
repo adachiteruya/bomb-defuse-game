@@ -5,7 +5,7 @@
 import { SYMBOL_IDS, symbolNo, symbolRow } from './symbols.js';
 
 // ---------- 基本設定 ----------
-export const TIME_LIMIT_SEC = 180;   // 制限時間 3分（爆弾の7セグLEDに表示）
+export const TIME_LIMIT_SEC = 240;   // 制限時間 4分（爆弾の7セグLEDに表示）
 export const PENALTY_SEC = 10;       // ミス1回で減る秒数
 export const MAX_MISTAKES = 3;       // この回数ミスすると爆発
 
@@ -57,6 +57,7 @@ const rowCounts = (s) => {                 // 段ごとの記号の数 { 1: 2, 3
   return c;
 };
 const rowSizes = (s) => Object.values(rowCounts(s)).sort((a, b) => b - a); // 例 [2,1,1]
+const topRow = (s) => Math.min(...s.symbols.map(symbolRow)); // いちばん上の段（段の数字が小さいほど上）
 const loners = (s) => s.symbols.filter((id) => rowCounts(s)[symbolRow(id)] === 1); // 仲間のいない記号（左から順）
 
 const ALWAYS = () => true;
@@ -168,16 +169,16 @@ export const MODULES = {
   symbol: {
     name: '記号',
     looks: 'Macの画面の記号',
-    operation: '画面に並んだ4つの記号から1つを選ぶ。ダイヤルを、選んだ記号の下にある番号（1〜4）に合わせて、確定ボタンを押す。',
+    operation: '画面に並んだ4つの記号から1つを選ぶ。ダイヤルを、選んだ記号の画面での位置（記号の下に出ている 1〜4）に合わせて、確定ボタンを押す。記号表の番号とは別なので注意。',
     symbolTable: true, // マニュアルに記号表を出す
     groups: {
       A: {
         focus: '記号表の「番号」',
         rules: [
-          { if: '番号 1 の記号がある', then: '番号がいちばん大きい記号を選ぶ',
+          { if: '記号表の番号 1 の記号が画面にある', then: '4つのうち、記号表の番号がいちばん大きい記号を選ぶ',
             test: (s) => s.symbols.some((id) => symbolNo(id) === 1),
             answer: (s) => ({ symbol: symPos(s, byNo(s).at(-1)) }) },
-          { if: 'それ以外', then: '番号がいちばん小さい記号を選ぶ',
+          { if: 'それ以外', then: '4つのうち、記号表の番号がいちばん小さい記号を選ぶ',
             test: ALWAYS, answer: (s) => ({ symbol: symPos(s, byNo(s)[0]) }) },
         ],
       },
@@ -186,12 +187,13 @@ export const MODULES = {
         rules: [
           { if: '同じ段の記号が3つある', then: '仲間外れの1つを選ぶ',
             test: (s) => rowSizes(s)[0] === 3, answer: (s) => ({ symbol: symPos(s, loners(s)[0]) }) },
-          { if: '同じ段の記号が2つずつ、2組ある', then: 'いちばん右の記号を選ぶ',
-            test: (s) => rowSizes(s)[0] === 2 && rowSizes(s)[1] === 2, answer: () => ({ symbol: SYMBOL_COUNT }) },
+          { if: '同じ段の記号が2つずつ、2組ある', then: '上の段の組のうち、左にあるほうを選ぶ',
+            test: (s) => rowSizes(s)[0] === 2 && rowSizes(s)[1] === 2,
+            answer: (s) => ({ symbol: symPos(s, s.symbols.find((id) => symbolRow(id) === topRow(s))) }) },
           { if: '同じ段の記号が2つある', then: '仲間のいない2つのうち、左にあるほうを選ぶ',
             test: (s) => rowSizes(s)[0] === 2, answer: (s) => ({ symbol: symPos(s, loners(s)[0]) }) },
-          { if: 'それ以外（4つとも違う段）', then: '左から1番目の記号を選ぶ',
-            test: ALWAYS, answer: () => ({ symbol: 1 }) },
+          { if: 'それ以外（4つとも違う段）', then: '1段目の記号を選ぶ',
+            test: ALWAYS, answer: (s) => ({ symbol: symPos(s, s.symbols.find((id) => symbolRow(id) === 1)) }) },
         ],
       },
     },

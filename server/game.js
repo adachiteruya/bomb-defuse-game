@@ -22,6 +22,16 @@ export class Game {
     this.endAt = null;
     this.ready = { bomb: false, wires: false };
     this.lastRemaining = null;
+    this.names = null;          // { bomb, manual }：遊ぶ2人の名前（ランキング用）。リセットしても残す
+    this.finalRemaining = null; // クリアしたときの残り秒数
+  }
+
+  // 名前を決める（プレイ中は変えない）
+  setNames(names) {
+    if (this.phase === 'playing') return 'プレイ中は名前を変えられません';
+    this.names = { bomb: names.bomb, manual: names.manual };
+    this.events.onChange();
+    return null;
   }
 
   // 今解除すべきモジュール（プレイ中だけ）
@@ -56,6 +66,7 @@ export class Game {
     this.solved = 0;
     this.mistakes = 0;
     this.endAt = this.now() + TIME_LIMIT_SEC * 1000;
+    this.finalRemaining = null;
     this.phase = 'playing';
     this.lastRemaining = null;
     this.events.onChange();
@@ -69,6 +80,7 @@ export class Game {
     this.solved = 0;
     this.mistakes = 0;
     this.endAt = null;
+    this.finalRemaining = null;
     this.lastRemaining = null;
     this.events.onChange();
   }
@@ -81,7 +93,10 @@ export class Game {
     const { ok } = judge(moduleId, this.bomb, submitToInput(moduleId, msg), this.remaining);
     if (ok) {
       this.solved += 1;
-      if (this.solved >= STEPS) this.phase = 'cleared';
+      if (this.solved >= STEPS) {
+        this.finalRemaining = this.remaining;
+        this.phase = 'cleared';
+      }
     } else {
       this.mistakes += 1;
       this.endAt -= PENALTY_SEC * 1000;
@@ -113,7 +128,7 @@ export class Game {
   snapshot() {
     return {
       phase: this.phase, bomb: this.bomb, solved: this.solved, mistakes: this.mistakes,
-      endAt: this.endAt, ready: this.ready,
+      endAt: this.endAt, ready: this.ready, names: this.names, finalRemaining: this.finalRemaining,
     };
   }
 }

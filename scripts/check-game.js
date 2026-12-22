@@ -90,13 +90,13 @@ for (let i = 0; i < 100; i++) {
   const { game, log, advance } = setup();
   ready(game);
   game.start();
-  for (let k = 0; k < 179; k++) advance(1000);
+  for (let k = 0; k < TIME_LIMIT_SEC - 1; k++) advance(1000);
   check(game.remaining === 1 && game.phase === 'playing', '残り1秒ではまだプレイ中');
   advance(999);
   check(game.phase === 'playing', '残り0.001秒でもまだプレイ中（切り上げで1）');
   advance(1);
   check(game.phase === 'exploded', '0秒で爆発');
-  check(log.timers.length === TIME_LIMIT_SEC + 1 && log.timers[0] === 180 && log.timers.at(-1) === 0, 'timer は 180〜0 を1回ずつ');
+  check(log.timers.length === TIME_LIMIT_SEC + 1 && log.timers[0] === TIME_LIMIT_SEC && log.timers.at(-1) === 0, `timer は ${TIME_LIMIT_SEC}〜0 を1回ずつ`);
   check(game.submit(correctSubmit({ currentModule: 'dial', bomb: game.bomb, remaining: 0 })) !== null, '爆発後の submit は受け付けない');
 }
 
@@ -105,7 +105,7 @@ for (let i = 0; i < 100; i++) {
   const { game, advance } = setup();
   ready(game);
   game.start();
-  advance(172_000); // 残り 8 秒
+  advance((TIME_LIMIT_SEC - 8) * 1000); // 残り 8 秒
   game.submit(wrongSubmit(game));
   check(game.remaining === 0, '残り8秒でミスすると0秒');
   advance(0);
@@ -122,6 +122,22 @@ for (let i = 0; i < 100; i++) {
   game.setBombConnected(false);
   check(!game.ready.bomb && !game.ready.wires, '爆弾が切れたら開始できない状態になる');
   check(game.start() !== null, '爆弾が切れていると始まらない');
+}
+
+// ---------- 名前とクリアの時間（ランキング用） ----------
+{
+  const { game, advance } = setup();
+  ready(game);
+  check(game.setNames({ bomb: 'たろう', manual: 'はなこ' }) === null && game.names.bomb === 'たろう', '開始前は名前を決められる');
+  game.start();
+  check(game.setNames({ bomb: 'x', manual: 'y' }) !== null && game.names.bomb === 'たろう', 'プレイ中は名前を変えられない');
+  advance(30_000);
+  for (let k = 0; k < 3; k++) game.submit(correctSubmit(game));
+  check(game.phase === 'cleared' && game.finalRemaining === TIME_LIMIT_SEC - 30, 'クリアしたときの残り秒数を覚える');
+  advance(20_000);
+  check(game.finalRemaining === TIME_LIMIT_SEC - 30, 'クリアのあと時間がたっても残り秒数は変わらない');
+  game.reset();
+  check(game.finalRemaining === null && game.names.bomb === 'たろう', 'リセットしても名前は残る');
 }
 
 console.log(failures === 0 ? 'OK: ゲーム進行のチェックに通りました' : `NG: ${failures} 件の問題`);

@@ -8,6 +8,9 @@ const $ = (id) => document.getElementById(id);
 let ws = null;
 let state = { phase: 'idle', mistakes: 0 };
 let lastError = '';
+let rank = { list: [], last: null };
+const fmt = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function connect() {
   ws = new WebSocket(`ws://${location.host}${WS_PATH}`);
@@ -17,6 +20,7 @@ function connect() {
     const msg = JSON.parse(e.data);
     if (msg.type === 'state') { const prev = state.phase; state = msg; lastError = ''; render(prev); }
     if (msg.type === 'result') onResult(msg.ok);
+    if (msg.type === 'ranking') { rank = msg; render(state.phase); }
     if (msg.type === 'error') { lastError = msg.message; render(state.phase); }
   };
 }
@@ -62,6 +66,15 @@ function onResult(ok) {
   }
 }
 
+// ランキングの上位を表にする
+function rankingTable(size) {
+  const list = rank.list.slice(0, size);
+  if (!list.length) return '';
+  return `<h2>ランキング</h2><table>${list.map((r, i) => `
+    <tr class="${rank.last === i + 1 && state.phase === 'cleared' ? 'is-last' : ''}"><th>${i + 1}</th>
+      <td>${esc(r.bomb)} ＆ ${esc(r.manual)}</td><td class="num">${fmt(r.remaining)}</td><td class="miss">${'✕'.repeat(r.mistakes)}</td></tr>`).join('')}</table>`;
+}
+
 function render(prevPhase) {
   const { phase, mistakes = 0 } = state;
   $('mistakes').innerHTML = phase === 'idle' ? ''
@@ -81,18 +94,23 @@ function render(prevPhase) {
   ov.hidden = phase === 'playing';
   ov.className = `overlay ${phase}`;
   $('ready').innerHTML = '';
+  $('ranking').innerHTML = '';
+  const n = state.names;
+  const pair = n ? `爆弾役 ${esc(n.bomb)} ／ 指示役 ${esc(n.manual)}` : '';
   if (phase === 'idle') {
     const r = state.ready ?? {};
     $('title').textContent = '爆弾解除';
-    $('sub').textContent = lastError || '準備ができたら開始してください';
+    $('sub').innerHTML = lastError ? esc(lastError) : (pair || '指示役のスマホで名前を入れてスタート');
     $('ready').innerHTML = `
       <li class="${r.bomb ? 'ok' : 'ng'}">爆弾：${r.bomb ? 'つながっています' : 'つながっていません'}</li>
       <li class="${r.wires ? 'ok' : 'ng'}">ワイヤー：${r.wires ? '4本とも刺さっています' : '抜けています'}</li>`;
-    $('hint').textContent = 'スペースキーで開始';
+    $('hint').textContent = 'スマホのスタート、またはスペースキーで開始';
+    $('ranking').innerHTML = rankingTable(5);
   } else if (phase === 'cleared') {
     $('title').textContent = '解除成功！';
-    $('sub').textContent = `ミス ${mistakes} 回`;
+    $('sub').innerHTML = `${pair ? `${pair}<br>` : ''}残り <b>${fmt(state.finalRemaining ?? 0)}</b>　ミス ${mistakes} 回${rank.last ? `　<b class="rank-no">${rank.last} 位</b>` : ''}`;
     $('hint').textContent = 'R キーで最初の画面に戻る';
+    $('ranking').innerHTML = rankingTable(5);
   } else if (phase === 'exploded') {
     $('title').textContent = '爆発…';
     $('sub').textContent = mistakes >= MAX_MISTAKES ? 'ミスが3回になりました' : '時間切れ';
