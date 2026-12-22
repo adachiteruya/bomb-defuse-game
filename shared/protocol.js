@@ -16,6 +16,7 @@ export const CLIENT_TYPES = {
   start:  ['screen', 'manual'], // Mac のスペースキー、またはスマホのスタートボタン
   reset:  ['screen'],
   names:  ['manual', 'screen'],  // 遊ぶ2人の名前（ランキング用）
+  clearRanking: ['screen'],      // ランキングを空にする（Mac の記号画面から、確認してから送る）
 };
 
 // 名前の長さの上限（ランキングの表に収まるように）

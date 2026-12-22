@@ -45,3 +45,12 @@ body.miss::after { content: ""; position: fixed; inset: 0; box-shadow: inset 0 0
 .ranking .miss { color: #e5383b; min-width: 4em; }
 .ranking tr.is-last td, .ranking tr.is-last th { color: #ffd54f; font-weight: 800; }
 .overlay .rank-no { color: #ffd54f; }
+
+/* ランキングのリセット（目立たないように小さく） */
+.clear-ranking {
+  justify-self: center; margin-top: 2vh; padding: .6vh 1.4vw;
+  font: inherit; font-size: 1.8vh; color: #777; background: transparent;
+  border: 1px solid #333; border-radius: 999px; cursor: pointer;
+}
+.clear-ranking:hover { color: #e5383b; border-color: #e5383b; }
+.clear-ranking[hidden] { display: none; }

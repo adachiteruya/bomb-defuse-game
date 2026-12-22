@@ -22,7 +22,8 @@ const DEBUG = process.env.DEBUG === '1';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // ---------- ランキング ----------
-const ranking = new Ranking(path.join(ROOT, 'data', 'ranking.json'));
+// RANKING_FILE で保存先を変えられる（試すときに本番の記録を消さないため）
+const ranking = new Ranking(process.env.RANKING_FILE || path.join(ROOT, 'data', 'ranking.json'));
 let lastRank = null; // 直前にクリアした記録の順位
 
 // クリアした瞬間に記録を残す
@@ -138,6 +139,16 @@ wss.on('connection', (ws, req) => {
         else console.log(`[名前] 爆弾役 ${msg.bomb} ／ 指示役 ${msg.manual}`);
         break;
       }
+      case 'clearRanking':
+        if (game.phase === 'playing') { send(ws, errorMessage('プレイ中はランキングをリセットできません')); break; }
+        {
+          const count = ranking.list.length;
+          ranking.clear();
+          lastRank = null;
+          console.log(`[ランキング] リセットしました（${count} 件${count ? `、消す前の記録は ${path.relative(ROOT, ranking.backup)}` : ''}）`);
+          sendToRoles(RANKING_ROLES, rankingMessage(ranking.list, null));
+        }
+        break;
       case 'reset':
         game.reset();
         break;

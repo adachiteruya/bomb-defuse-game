@@ -49,5 +49,6 @@ Web と Arduino を使った2人協力型の爆弾解除ゲーム（ゼミの年
 ## Git と GitHub
 - リポジトリは公開されている。秘密の情報（Wi-Fi のパスワードなど）はコミットしない。Arduino の Wi-Fi 設定は別ファイル（例: `arduino_secrets.h`）に分けて `.gitignore` に入れる
 - `gemini_log.pdf` はリポジトリに含めない
+- `data/`（ランキング。参加者の名前が入る）はリポジトリに含めない。ランキングを試すときは `RANKING_FILE` で別のファイルを使い、本番の記録を消さない
 - 作業は GitHub Projects「爆弾解除ゲーム 開発」の Issue に対応させる。コミットや PR では関係する Issue 番号を書く
 - コミットや push はユーザーに頼まれたときだけ行う

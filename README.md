@@ -25,6 +25,7 @@ web/manual/             解除マニュアル画面（スマホ向け）
 web/symbols/            記号画面（Mac）
 server/index.js         ゲームサーバ（ファイルの配信と WebSocket）
 server/game.js          ゲームの進行
+server/ranking.js       ランキングの保存
 web/dev/                仮の爆弾（開発用）
 arduino/bomb/           爆弾本体のスケッチ
 arduino/hw_test/        配線の確認スケッチ
@@ -61,6 +62,7 @@ npm start
 5. 指示役はスマホで `http://<MacのIPアドレス>:8000/web/manual/` を開く
 6. スマホの「基本」で爆弾役と指示役の名前を入れて「スタート」（Mac のスペースキーでも開始できる）。始まると「順番」以降のページが開く
 7. クリアすると残り時間でランキングに載る（Mac の `data/ranking.json` に保存。公開しない）。R キーで最初の画面に戻る
+8. ランキングを消すときは、記号画面の開始前の画面にある「ランキングをリセット」を押し、確認で OK を押す（消す前の記録は `data/ranking-backup-日時.json` に残る）
 
 ### Arduino なしで遊ぶ（開発用）
 

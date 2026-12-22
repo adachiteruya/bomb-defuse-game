@@ -95,6 +95,7 @@ function render(prevPhase) {
   ov.className = `overlay ${phase}`;
   $('ready').innerHTML = '';
   $('ranking').innerHTML = '';
+  $('clear-ranking').hidden = true;
   const n = state.names;
   const pair = n ? `爆弾役 ${esc(n.bomb)} ／ 指示役 ${esc(n.manual)}` : '';
   if (phase === 'idle') {
@@ -106,6 +107,7 @@ function render(prevPhase) {
       <li class="${r.wires ? 'ok' : 'ng'}">ワイヤー：${r.wires ? '4本とも刺さっています' : '抜けています'}</li>`;
     $('hint').textContent = 'スマホのスタート、またはスペースキーで開始';
     $('ranking').innerHTML = rankingTable(5);
+    $('clear-ranking').hidden = rank.list.length === 0;
   } else if (phase === 'cleared') {
     $('title').textContent = '解除成功！';
     $('sub').innerHTML = `${pair ? `${pair}<br>` : ''}残り <b>${fmt(state.finalRemaining ?? 0)}</b>　ミス ${mistakes} 回${rank.last ? `　<b class="rank-no">${rank.last} 位</b>` : ''}`;
@@ -119,6 +121,14 @@ function render(prevPhase) {
   if (prevPhase === 'playing' && phase === 'cleared') sound('cleared');
   if (prevPhase === 'playing' && phase === 'exploded') sound('exploded');
 }
+
+// ランキングのリセット：まちがえて押しても消えないように確認する
+$('clear-ranking').addEventListener('click', (e) => {
+  e.currentTarget.blur(); // スペースキーでもう一度押されないように
+  if (window.confirm('ランキングをリセットして本当によろしいですか？\n（今までの記録がすべて消えます）')) {
+    send({ type: 'clearRanking' });
+  }
+});
 
 document.addEventListener('keydown', (e) => {
   audio ??= new AudioContext(); // ブラウザは操作があるまで音を出せないので、キー操作で準備する

@@ -25,4 +25,20 @@ export class Ranking {
     fs.writeFileSync(this.file, JSON.stringify(this.list, null, 2));
     return this.list.indexOf(entry) + 1;
   }
+
+  // ランキングを空にする。念のため、消す前の記録を data/ranking-backup-日時.json に残す
+  clear() {
+    if (this.list.length) {
+      const d = new Date();
+      const p2 = (n) => String(n).padStart(2, '0');
+      const stamp = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`; // Mac の時刻で
+      const backup = path.join(path.dirname(this.file), `ranking-backup-${stamp}.json`);
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      fs.writeFileSync(backup, JSON.stringify(this.list, null, 2));
+      this.backup = backup;
+    }
+    this.list = [];
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    fs.writeFileSync(this.file, '[]');
+  }
 }
