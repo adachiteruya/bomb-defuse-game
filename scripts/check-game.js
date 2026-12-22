@@ -34,7 +34,7 @@ function wrongSubmit(game) {
   const s = correctSubmit(game);
   const id = game.currentModule;
   if (id === 'button') return { ...s, presses: [...s.presses, 'L', 'L', 'L'] };
-  if (id === 'wire') return { ...s, wires: s.wires.length === 4 ? [] : ['red', 'blue', 'yellow', 'white'] };
+  if (id === 'wire') return { ...s, wires: s.wires.length === 4 ? [] : ['red', 'blue', 'green', 'yellow'] };
   return { ...s, dial: (s.dial % 4) + 1 };
 }
 const ready = (game) => { game.setBombConnected(true); game.setPulledWires([]); };

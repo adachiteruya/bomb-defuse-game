@@ -13,8 +13,8 @@ const char* LED_NAMES[4] = {"赤", "青", "緑", "黄"};
 const int BTN_OK = 6, BTN_R = 7, BTN_L = 8;  // 確定 D6、右 D7、左 D8
 const int BUZZER = 10;
 const int DIAL = A0;
-const int WIRE_PINS[4] = {A2, A3, A4, A5};     // 赤 青 黄 白
-const char* WIRE_NAMES[4] = {"赤", "青", "黄", "白"};
+const int WIRE_PINS[4] = {A2, A3, A4, A5};     // 赤 青 緑 黄（LED と同じ並び）
+const char* WIRE_NAMES[4] = {"赤", "青", "緑", "黄"};
 const int SEG_CLK = 11, SEG_DIO = 12;
 
 ArduinoLEDMatrix matrix;

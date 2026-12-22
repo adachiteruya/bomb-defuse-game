@@ -17,7 +17,7 @@ export const COLORS = {
   white:  { label: '白', hex: '#f4f4f4' },
 };
 export const LED_COLORS = ['red', 'blue', 'green', 'yellow'];
-export const WIRE_COLORS = ['red', 'blue', 'yellow', 'white'];
+export const WIRE_COLORS = ['red', 'blue', 'green', 'yellow']; // 4色LED と同じ色・同じ並び（2026-12-22 に白から緑へ変え、並びも LED に合わせた）
 export const SYMBOL_COLORS = ['red', 'blue', 'green', 'yellow']; // Mac の画面の記号の色
 export const SYMBOL_COUNT = 4;       // 画面に並べる記号の数
 
@@ -141,8 +141,8 @@ export const MODULES = {
       A: {
         focus: '点滅しているLEDの「色」',
         rules: [
-          { if: '点滅しているLEDがない', then: '白を抜く',
-            test: (s) => blinkColors(s).length === 0, answer: () => ({ wires: ['white'] }) },
+          { if: '点滅しているLEDがない', then: '緑を抜く',
+            test: (s) => blinkColors(s).length === 0, answer: () => ({ wires: ['green'] }) },
           { if: '赤が点滅している', then: '青を抜く',
             test: (s) => blinking(s, 'red'), answer: () => ({ wires: ['blue'] }) },
           { if: '2個以上点滅している', then: '黄を抜く',
@@ -156,9 +156,9 @@ export const MODULES = {
         rules: [
           { if: '0個', then: '赤を抜く',
             test: (s) => blinkColors(s).length === 0, answer: () => ({ wires: ['red'] }) },
-          { if: '1個', then: '点滅しているLEDと同じ色の線を抜く（緑のときは白）',
+          { if: '1個', then: '点滅しているLEDと同じ色の線を抜く',
             test: (s) => blinkColors(s).length === 1,
-            answer: (s) => { const c = blinkColors(s)[0]; return { wires: [c === 'green' ? 'white' : c] }; } },
+            answer: (s) => ({ wires: [blinkColors(s)[0]] }) },
           { if: 'それ以外（2個以上）', then: '青と黄の2本を抜く',
             test: ALWAYS, answer: () => ({ wires: ['blue', 'yellow'] }) },
         ],

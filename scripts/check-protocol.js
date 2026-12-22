@@ -19,9 +19,9 @@ ok('{"type":"hello","role":"bomb"}', null, 'hello');
 ok('{"type":"submit","presses":["L","R"],"dial":3,"wires":["blue"]}', 'bomb', 'submit');
 ok('{"type":"submit","presses":[],"dial":1,"wires":[]}', 'bomb', '空の submit');
 ok('{"type":"start"}', 'screen', 'start');
-ok('{"type":"wires","pulled":["red","white"]}', 'bomb', 'wires');
+ok('{"type":"wires","pulled":["red","green"]}', 'bomb', 'wires');
 ok('{"type":"wires","pulled":[]}', 'bomb', '空の wires');
-ng('{"type":"wires","pulled":["green"]}', 'bomb', 'wires にない色');
+ng('{"type":"wires","pulled":["white"]}', 'bomb', 'wires にない色');
 ng('{"type":"wires","pulled":[]}', 'screen', 'screen が wires');
 ng('こんにちは', 'bomb', 'JSON でない');
 ng('{"role":"bomb"}', null, 'type がない');
@@ -43,7 +43,7 @@ check(parseClientMessage('{"type":"names","bomb":" a ","manual":"b"}', 'manual')
 ng('{"type":"submit","presses":["L"],"dial":1,"wires":[]}', 'screen', 'screen が submit');
 ng('{"type":"submit","presses":["X"],"dial":1,"wires":[]}', 'bomb', 'presses に X');
 ng('{"type":"submit","presses":[],"dial":5,"wires":[]}', 'bomb', 'dial が 5');
-ng('{"type":"submit","presses":[],"dial":2,"wires":["green"]}', 'bomb', 'ない色のワイヤー');
+ng('{"type":"submit","presses":[],"dial":2,"wires":["white"]}', 'bomb', 'ない色のワイヤー');
 ng('{"type":"submit","presses":[],"dial":2,"wires":["red","red"]}', 'bomb', 'ワイヤーの重複');
 
 // ---------- 役ごとの情報 ----------
