@@ -1,4 +1,4 @@
-# 爆弾解除ゲーム（仮）
+# Stop Talking and Everybody Explodes
 
 Web と Arduino を組み合わせた、2人協力型の爆弾解除ゲームです。
 1人がスマートフォンで解除マニュアルを読んで指示を出し、もう1人が爆弾役の Arduino を操作して、制限時間内の解除を目指します。
