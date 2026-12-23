@@ -152,8 +152,8 @@ function symbolTable() {
 // ---------- 画面の切り替え ----------
 // ---------- サーバとつなぐ（名前の入力・ランキング・ミスの知らせ） ----------
 // 開始前は「基本」だけ見られる。ゲームが始まると「順番」以降も開く。
-// サーバにつながっていないときは、ふつうのマニュアルとして全部見られる。
-const live = { connected: false, phase: 'idle', mistakes: 0, names: null, finalRemaining: null, ranking: [], last: null, error: '' };
+// サーバにつながっていないときは、そのことを知らせたうえで、ふつうのマニュアルとして全部見られる。
+const live = { connected: false, lost: false, phase: 'idle', mistakes: 0, names: null, finalRemaining: null, ranking: [], last: null, error: '' };
 let ws = null;
 const send = (msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -165,11 +165,22 @@ const draft = {
   manual: localStorage.getItem('name.manual') ?? '',
 };
 
+const RETRY_MS = 2000;       // 切れたあと、つなぎ直すまでの時間
+const NO_REPLY_MS = 4000;    // これだけ待っても返事がなければ、切れたとみなす
+let retryTimer = null;
+let replyTimer = null;
+
 function connect() {
-  ws = new WebSocket(`ws://${location.host}${WS_PATH}`);
-  ws.onopen = () => { send({ type: 'hello', role: 'manual' }); live.connected = true; onLiveChange(true); };
-  ws.onclose = () => { live.connected = false; onLiveChange(true); setTimeout(connect, 2000); };
-  ws.onmessage = (e) => {
+  clearTimeout(retryTimer);
+  const sock = new WebSocket(`ws://${location.host}${WS_PATH}`);
+  ws = sock;
+  waitReply(); // 別の Wi-Fi にいると、失敗したことにもなかなか気づけないので、時間で区切る
+  // sock !== ws は、もう使っていない古い接続からの知らせなので無視する
+  sock.onopen = () => { if (sock === ws) { send({ type: 'hello', role: 'manual' }); live.connected = true; live.lost = false; onLiveChange(true); } };
+  sock.onclose = () => { if (sock === ws) lost(); };
+  sock.onmessage = (e) => {
+    if (sock !== ws) return;
+    clearTimeout(replyTimer);
     const msg = JSON.parse(e.data);
     if (msg.type === 'state') {
       const phaseChanged = msg.phase !== live.phase;
@@ -182,6 +193,35 @@ function connect() {
     if (msg.type === 'error') { live.error = msg.message; renderEntry(); }
   };
 }
+
+function waitReply() {
+  clearTimeout(replyTimer);
+  replyTimer = setTimeout(lost, NO_REPLY_MS);
+}
+
+// 切れたとき：画面で知らせて、少し待ってからつなぎ直す
+function lost() {
+  clearTimeout(replyTimer);
+  const old = ws;
+  ws = null;
+  old?.close();
+  const changed = live.connected || !live.lost;
+  live.connected = false;
+  live.lost = true;
+  if (changed) onLiveChange(true);
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connect, RETRY_MS);
+}
+
+// スマホの画面をつけた・ほかのアプリから戻った・Wi-Fi が戻ったとき：すぐに確かめる
+function checkNow() {
+  if (document.visibilityState !== 'visible') return;
+  if (ws?.readyState === 1) { send({ type: 'hello', role: 'manual' }); waitReply(); } // 返事がなければつなぎ直す
+  else if (!ws) connect();
+}
+document.addEventListener('visibilitychange', checkNow);
+window.addEventListener('pageshow', (e) => { if (e.persisted) checkNow(); });
+window.addEventListener('online', checkNow);
 
 function flashMiss() {
   navigator.vibrate?.([200, 80, 200]); // Android だけ。iPhone のブラウザは振動できない
@@ -199,7 +239,11 @@ function onLiveChange(phaseChanged) {
 
 function renderStatus() {
   const el = document.getElementById('live');
-  if (!live.connected) { el.textContent = ''; el.className = 'live'; return; }
+  if (!live.connected) {
+    el.textContent = live.lost ? '⚠ サーバにつながっていません' : '';
+    el.className = 'live live--lost';
+    return;
+  }
   const marks = Array.from({ length: MAX_MISTAKES }, (_, i) => (i < live.mistakes ? '✕' : '・')).join('');
   const text = {
     idle: '開始前：名前を入れてスタート',
@@ -223,7 +267,13 @@ function renderTabs() {
 function renderEntry() {
   const el = document.getElementById('entry');
   if (!el) return;
-  if (!live.connected) { el.innerHTML = ''; return; }
+  if (!live.connected) {
+    el.innerHTML = !live.lost ? '' : `<section class="sheet sheet--live">
+      <h2 class="sheet__title">サーバにつながっていません</h2>
+      <p class="lead">スマホが <strong>Mac と同じ Wi-Fi</strong> につながっているか確かめてください。</p>
+      <p class="hint">自動でつなぎ直しています。つながると、ここに名前の入力が出ます。出ないときは、ページを再読み込みしてください。</p></section>`;
+    return;
+  }
   if (live.phase === 'playing') {
     const n = live.names;
     el.innerHTML = `<section class="sheet sheet--live"><h2 class="sheet__title">プレイ中</h2>

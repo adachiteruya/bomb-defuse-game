@@ -223,6 +223,7 @@ body {
 .live--playing { color: #ffd54f; }
 .live--cleared { color: #66bb6a; }
 .live--exploded { color: #ef5350; }
+.live--lost { color: #ffb74d; }
 
 .tab.is-locked { opacity: .3; cursor: not-allowed; } /* 幅を変えないよう、薄くするだけ（375px で1行に収める） */
 
