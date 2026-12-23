@@ -100,7 +100,7 @@ function render(prevPhase) {
   const pair = n ? `爆弾役 ${esc(n.bomb)} ／ 指示役 ${esc(n.manual)}` : '';
   if (phase === 'idle') {
     const r = state.ready ?? {};
-    $('title').textContent = '爆弾解除';
+    $('title').innerHTML = 'Stop Talking and<br>Everybody Explodes'; // ゲームの名前
     $('sub').innerHTML = lastError ? esc(lastError) : (pair || '指示役のスマホで名前を入れてスタート');
     $('ready').innerHTML = `
       <li class="${r.bomb ? 'ok' : 'ng'}">爆弾：${r.bomb ? 'つながっています' : 'つながっていません'}</li>
